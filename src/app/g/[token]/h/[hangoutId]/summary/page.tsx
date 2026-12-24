@@ -17,6 +17,7 @@ import {
 } from "lucide-react";
 import { Header } from "@/components/ui/Header";
 import { NotFoundView } from "@/components/ui/NotFoundView";
+import { PickMeModal } from "@/components/ui/PickMeModal";
 import { QrModal } from "@/components/ui/QrModal";
 import { Toast } from "@/components/ui/Toast";
 import { useAutoReload } from "@/hooks/useAutoReload";
@@ -26,7 +27,7 @@ import {
   formatKip,
   roundKipToThousand,
 } from "@/lib/format";
-import { copyTextToClipboard } from "@/lib/preferences";
+import { copyTextToClipboard, getMyMemberId } from "@/lib/preferences";
 import type { HangoutDetailResponse, MemberView } from "@/lib/types";
 
 export default function SummaryPage({
@@ -40,6 +41,7 @@ export default function SummaryPage({
   const [notFound, setNotFound] = useState(false);
   const [loading, setLoading] = useState(true);
   const [syncError, setSyncError] = useState(false);
+  const [meId, setMeId] = useState<string | null>(null);
   const [busyKey, setBusyKey] = useState<string | null>(null);
   const [qrViewer, setQrViewer] = useState<MemberView | null>(null);
   const [expandedMembers, setExpandedMembers] = useState<Record<string, boolean>>({});
@@ -67,6 +69,10 @@ export default function SummaryPage({
       setData(json);
       setSyncError(false);
       setNotFound(false);
+      const storedMe = getMyMemberId(json.group.id);
+      setMeId(
+        storedMe && json.members.some((m) => m.id === storedMe) ? storedMe : null,
+      );
     } catch {
       setSyncError(true);
     } finally {
@@ -316,7 +322,7 @@ export default function SummaryPage({
           <section className="rounded-2xl border border-[var(--color-positive)]/25 bg-[var(--color-positive-soft)] p-4 text-[var(--color-positive)]">
             <p className="font-bold">ຈ່າຍຄົບທຸກຍອດແລ້ວ!</p>
             <p className="mt-0.5 text-xs opacity-90">
-              ທຸກລາຍການໂອນຖືກໝາຍວ່າຈ່າຍແລ້ວ. ສາມາດເປີດນັດຄືນໄດ້ຖ້າມີລາຍການທີ່ລືມ.
+              ທຸກລາຍການໂອນຖືກໝາຍວ່າຈ່າຍແລ້ວ. ສາມາດເປີດລາຍການຄືນໄດ້ຖ້າມີລາຍການທີ່ລືມ.
             </p>
           </section>
         )}
@@ -641,7 +647,7 @@ export default function SummaryPage({
               className="btn-press inline-flex min-h-[44px] items-center gap-2 rounded-full border border-[var(--color-border)] bg-white px-5 text-sm font-semibold text-[var(--color-ink)] disabled:opacity-50"
             >
               <RotateCcw className="h-4 w-4" />
-              <span>ເປີດນັດຄືນ</span>
+              <span>ເປີດລາຍການຄືນ</span>
             </button>
           ) : (
             calculation.allSettled &&
@@ -678,6 +684,14 @@ export default function SummaryPage({
           qrUrl={qrViewer.qr_url}
           qrUpdatedAt={qrViewer.qr_updated_at}
           onClose={() => setQrViewer(null)}
+        />
+      )}
+
+      {!meId && (
+        <PickMeModal
+          groupId={data.group.id}
+          members={data.members}
+          onPicked={(id) => setMeId(id)}
         />
       )}
 

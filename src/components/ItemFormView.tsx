@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { Check, RefreshCw, Trash2 } from "lucide-react";
 import { Header } from "@/components/ui/Header";
 import { NotFoundView } from "@/components/ui/NotFoundView";
+import { PickMeModal } from "@/components/ui/PickMeModal";
 import { Toast } from "@/components/ui/Toast";
 import { formatKip, formatKipPlain, parseKipInput } from "@/lib/format";
 import { getMyMemberId } from "@/lib/preferences";
@@ -57,13 +58,15 @@ export function ItemFormView({ token, hangoutId, itemId }: ItemFormViewProps) {
       const json: HangoutDetailResponse = await res.json();
       setDetail(json);
       const storedMe = getMyMemberId(json.group.id);
-      setMeId(storedMe);
+      const validMe =
+        storedMe && json.members.some((m) => m.id === storedMe) ? storedMe : null;
+      setMeId(validMe);
 
       const attendeeSet = new Set(json.attendeeIds);
       const attendees = json.members.filter((m) => attendeeSet.has(m.id));
       const defaultPayer =
-        (storedMe && attendees.some((m) => m.id === storedMe)
-          ? storedMe
+        (validMe && attendees.some((m) => m.id === validMe)
+          ? validMe
           : attendees[0]?.id ?? json.members[0]?.id) ?? "";
 
       if (itemId) {
@@ -558,6 +561,19 @@ export function ItemFormView({ token, hangoutId, itemId }: ItemFormViewProps) {
           </div>
         </form>
       </main>
+
+      {!meId && (
+        <PickMeModal
+          groupId={detail.group.id}
+          members={detail.members}
+          onPicked={(id) => {
+            setMeId(id);
+            if (!isEditing && payerIds.length === 0) {
+              setPayerIds([id]);
+            }
+          }}
+        />
+      )}
 
       {toast && (
         <Toast

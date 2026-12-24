@@ -18,6 +18,7 @@ import {
 } from "lucide-react";
 import { Header } from "@/components/ui/Header";
 import { NotFoundView } from "@/components/ui/NotFoundView";
+import { PickMeModal } from "@/components/ui/PickMeModal";
 import { Toast } from "@/components/ui/Toast";
 import { useAutoReload } from "@/hooks/useAutoReload";
 import {
@@ -96,7 +97,10 @@ function HangoutPageInner({
       setData(json);
       setSyncError(false);
       setNotFound(false);
-      setMeId(getMyMemberId(json.group.id));
+      const storedMe = getMyMemberId(json.group.id);
+      setMeId(
+        storedMe && json.members.some((m) => m.id === storedMe) ? storedMe : null,
+      );
       saveRecentGroup(json.group.token, json.group.name);
     } catch {
       setSyncError(true);
@@ -442,7 +446,7 @@ function HangoutPageInner({
               <UserPlus className="mt-0.5 h-4 w-4 shrink-0" />
               <div className="min-w-0 flex-1">
                 <p className="font-bold">
-                  ມີໝູ່ໃໝ່ເຂົ້າຮ່ວມນັດ:{" "}
+                  ມີໝູ່ໃໝ່ເຂົ້າຮ່ວມລາຍການ:{" "}
                   {newlyAddedIds
                     .map((id) => memberMap.get(id)?.name)
                     .filter(Boolean)
@@ -693,7 +697,7 @@ function HangoutPageInner({
           >
             <div className="flex items-center justify-between">
               <h2 className="text-lg font-bold text-[var(--color-ink)]">
-                ແກ້ໄຂຂໍ້ມູນນັດ
+                ແກ້ໄຂຂໍ້ມູນລາຍການ
               </h2>
               <button
                 type="button"
@@ -706,7 +710,7 @@ function HangoutPageInner({
 
             <div className="space-y-1.5">
               <label className="block text-sm font-semibold">
-                ຊື່ນັດ
+                ຊື່ລາຍການ
               </label>
               <input
                 type="text"
@@ -901,6 +905,14 @@ function HangoutPageInner({
             </button>
           </div>
         </div>
+      )}
+
+      {!meId && (
+        <PickMeModal
+          groupId={data.group.id}
+          members={data.members}
+          onPicked={(id) => setMeId(id)}
+        />
       )}
 
       {toast && (

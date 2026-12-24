@@ -109,7 +109,7 @@ export default function GroupHomePage({
       const storedMe = getMyMemberId(json.group.id);
       if (storedMe && json.members.some((m) => m.id === storedMe)) {
         setMeId(storedMe);
-      } else if (!storedMe) {
+      } else {
         setMeId(null);
         setShowPickMe(true);
       }
@@ -499,7 +499,7 @@ export default function GroupHomePage({
                 className="btn-press inline-flex min-h-[46px] items-center gap-2 rounded-2xl bg-[var(--color-brand)] px-5 text-sm font-semibold text-white hover:bg-[var(--color-brand-dark)]"
               >
                 <Plus className="h-4 w-4" />
-                <span>ສ້າງນັດໃໝ່</span>
+                <span>ສ້າງລາຍການໃໝ່</span>
               </button>
             </div>
           ) : openHangouts.length === 0 ? (
@@ -518,7 +518,7 @@ export default function GroupHomePage({
           <section className="space-y-2.5">
             <div className="flex items-center justify-between">
               <h2 className="text-sm font-bold text-[var(--color-ink)]">
-                ນັດທີ່ຜ່ານມາ
+                ລາຍການທີ່ຜ່ານມາ
               </h2>
               <span className="rounded-full bg-[var(--color-surface-muted)] px-2 py-0.5 text-xs font-semibold text-[var(--color-ink-muted)]">
                 {pastHangouts.length}
@@ -683,7 +683,7 @@ export default function GroupHomePage({
           className="btn-press flex min-h-[50px] w-full items-center justify-center gap-2 rounded-2xl bg-[var(--color-brand)] px-6 text-base font-bold text-white shadow-sm hover:bg-[var(--color-brand-dark)]"
         >
           <Plus className="h-5 w-5" />
-          <span>ເລີ່ມນັດໃໝ່</span>
+          <span>ເລີ່ມລາຍການໃໝ່</span>
         </button>
       </div>
 
@@ -750,10 +750,13 @@ export default function GroupHomePage({
 
             <button
               type="button"
-              onClick={() => setShowPickMe(false)}
-              className="btn-press min-h-[48px] w-full rounded-2xl bg-[var(--color-ink)] px-5 text-sm font-bold text-white"
+              disabled={!meMember}
+              onClick={() => {
+                if (meMember) setShowPickMe(false);
+              }}
+              className="btn-press min-h-[48px] w-full rounded-2xl bg-[var(--color-ink)] px-5 text-sm font-bold text-white disabled:opacity-45"
             >
-              {meMember ? "ສຳເລັດ" : "ຂ້າມໄປກ່ອນ"}
+              {meMember ? "ສຳເລັດ" : "ກະລຸນາເລືອກຊື່ກ່ອນ"}
             </button>
           </div>
         </div>
@@ -772,7 +775,7 @@ export default function GroupHomePage({
           >
             <div className="flex items-center justify-between gap-2">
               <h2 className="text-xl font-bold text-[var(--color-ink)]">
-                ເລີ່ມນັດໃໝ່
+                ເລີ່ມລາຍການໃໝ່
               </h2>
               <button
                 type="button"
@@ -788,7 +791,7 @@ export default function GroupHomePage({
                 htmlFor="hangout-title"
                 className="block text-sm font-semibold text-[var(--color-ink)]"
               >
-                ຊື່ນັດ
+                ຊື່ລາຍການ
               </label>
               <input
                 id="hangout-title"
@@ -878,7 +881,7 @@ export default function GroupHomePage({
             >
               {creatingHangout
                 ? "ກຳລັງບັນທຶກ..."
-                : "ເລີ່ມນັດ"}
+                : "ເລີ່ມລາຍການ"}
             </button>
           </form>
         </div>
