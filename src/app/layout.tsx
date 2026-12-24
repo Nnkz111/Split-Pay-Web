@@ -1,7 +1,6 @@
 import type { Metadata, Viewport } from "next";
 import { Inter, Noto_Sans_Lao } from "next/font/google";
 import "./globals.css";
-import { LanguageProvider } from "@/components/LanguageProvider";
 
 const notoSansLao = Noto_Sans_Lao({
   subsets: ["lao", "latin"],
@@ -18,9 +17,8 @@ const inter = Inter({
 });
 
 export const metadata: Metadata = {
-  title: "ແບ່ງຈ່າຍ · Split Pay",
-  description:
-    "Mobile-first expense splitter for friend groups in Lao kip (LAK).",
+  title: "ອະໄຣເອ່ຍ",
+  description: "ບັນທຶກວ່າໃຜຊື້ຫຍັງ ແລະ ຄິດໄລ່ວ່າໃຜຕ້ອງຈ່າຍໃຫ້ໃຜ.",
   robots: {
     index: false,
     follow: false,
@@ -48,9 +46,7 @@ export default function RootLayout({
   return (
     <html lang="lo" className={`${notoSansLao.variable} ${inter.variable}`}>
       <body className="min-h-dvh antialiased">
-        <LanguageProvider>
-          <div className="mx-auto min-h-dvh w-full max-w-lg">{children}</div>
-        </LanguageProvider>
+        <div className="mx-auto min-h-dvh w-full max-w-lg">{children}</div>
       </body>
     </html>
   );

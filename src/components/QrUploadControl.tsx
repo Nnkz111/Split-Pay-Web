@@ -2,7 +2,6 @@
 
 import { useRef, useState } from "react";
 import { QrCode, Trash2, Upload, ShieldAlert } from "lucide-react";
-import { useLanguage } from "@/components/LanguageProvider";
 import { validateImageClientSide } from "@/lib/client-image";
 import { formatDateTime } from "@/lib/format";
 import type { MemberView } from "@/lib/types";
@@ -24,7 +23,6 @@ export function QrUploadControl({
   onViewQr,
   compact = false,
 }: QrUploadControlProps) {
-  const { locale, t } = useLanguage();
   const inputRef = useRef<HTMLInputElement | null>(null);
   const [uploading, setUploading] = useState(false);
 
@@ -35,11 +33,11 @@ export function QrUploadControl({
 
     const check = validateImageClientSide(file);
     if (check === "INVALID_TYPE") {
-      onToast(t.app.imageOnlyError, "error");
+      onToast("ກະລຸນາເລືອກໄຟລ໌ຮູບພາບ (JPG, PNG, WebP ຫຼື GIF).", "error");
       return;
     }
     if (check === "TOO_LARGE") {
-      onToast(t.app.imageTooLargeError, "error");
+      onToast("ຮູບພາບຕ້ອງມີຂະໜາດບໍ່ເກີນ 5 MB.", "error");
       return;
     }
 
@@ -57,19 +55,19 @@ export function QrUploadControl({
         const body = await res.json().catch(() => ({}));
         onToast(
           body.code === "FILE_TOO_LARGE"
-            ? t.app.imageTooLargeError
+            ? "ຮູບພາບຕ້ອງມີຂະໜາດບໍ່ເກີນ 5 MB."
             : body.code === "INVALID_IMAGE"
-              ? t.app.imageOnlyError
-              : t.app.genericError,
+              ? "ກະລຸນາເລືອກໄຟລ໌ຮູບພາບ (JPG, PNG, WebP ຫຼື GIF)."
+              : "ເກີດຂໍ້ຜິດພາດ. ກະລຸນາລອງໃໝ່.",
           "error",
         );
         return;
       }
       const data = await res.json();
       onUpdated(data.member);
-      onToast(t.groupHome.qrSaved, "success");
+      onToast("ບັນທຶກ QR ທະນາຄານແລ້ວ", "success");
     } catch {
-      onToast(t.app.genericError, "error");
+      onToast("ເກີດຂໍ້ຜິດພາດ. ກະລຸນາລອງໃໝ່.", "error");
     } finally {
       setUploading(false);
     }
@@ -82,14 +80,14 @@ export function QrUploadControl({
         method: "DELETE",
       });
       if (!res.ok) {
-        onToast(t.app.genericError, "error");
+        onToast("ເກີດຂໍ້ຜິດພາດ. ກະລຸນາລອງໃໝ່.", "error");
         return;
       }
       const data = await res.json();
       onUpdated(data.member);
-      onToast(t.groupHome.qrRemoved, "default");
+      onToast("ລຶບ QR ທະນາຄານແລ້ວ", "default");
     } catch {
-      onToast(t.app.genericError, "error");
+      onToast("ເກີດຂໍ້ຜິດພາດ. ກະລຸນາລອງໃໝ່.", "error");
     } finally {
       setUploading(false);
     }
@@ -121,8 +119,8 @@ export function QrUploadControl({
           <div className="min-w-0 flex-1">
             {member.qr_updated_at && (
               <p className="text-xs text-[var(--color-ink-muted)]">
-                {t.groupHome.qrUpdatedAt}:{" "}
-                {formatDateTime(member.qr_updated_at, locale)}
+                ອັບເດດ QR ເມື່ອ:{" "}
+                {formatDateTime(member.qr_updated_at)}
               </p>
             )}
             <div className="mt-2 flex flex-wrap gap-2">
@@ -134,7 +132,7 @@ export function QrUploadControl({
               >
                 <Upload className="h-3.5 w-3.5" />
                 <span>
-                  {uploading ? t.groupHome.qrUploading : t.groupHome.changeMyQr}
+                  {uploading ? "ກຳລັງອັບໂຫຼດ QR..." : "ປ່ຽນ QR ຂອງຂ້ອຍ"}
                 </span>
               </button>
               <button
@@ -144,7 +142,7 @@ export function QrUploadControl({
                 className="btn-press inline-flex min-h-[38px] items-center gap-1 rounded-xl px-2.5 text-xs font-semibold text-[var(--color-danger)] hover:bg-[var(--color-danger-soft)] disabled:opacity-50"
               >
                 <Trash2 className="h-3.5 w-3.5" />
-                <span>{t.groupHome.removeQr}</span>
+                <span>ລຶບ QR</span>
               </button>
             </div>
           </div>
@@ -158,7 +156,7 @@ export function QrUploadControl({
         >
           <QrCode className="h-4 w-4" />
           <span>
-            {uploading ? t.groupHome.qrUploading : t.groupHome.uploadMyQr}
+            {uploading ? "ກຳລັງອັບໂຫຼດ QR..." : "ອັບໂຫຼດ QR ທະນາຄານ"}
           </span>
         </button>
       )}
@@ -166,7 +164,7 @@ export function QrUploadControl({
       {!compact && (
         <div className="flex items-start gap-2 text-xs text-[var(--color-ink-muted)]">
           <ShieldAlert className="mt-0.5 h-3.5 w-3.5 shrink-0 text-[#C2410C]" />
-          <p>{t.groupHome.qrSafetyReminder}</p>
+          <p>ທຸກຄົນທີ່ມີລິ້ງກຸ່ມສາມາດປ່ຽນ QR ໄດ້. ກະລຸນາກວດຊື່ຜູ້ຮັບໃນແອັບທະນາຄານທຸກຄັ້ງກ່ອນໂອນ.</p>
         </div>
       )}
     </div>

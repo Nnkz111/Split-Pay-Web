@@ -1,5 +1,3 @@
-export type Locale = "lo" | "en";
-
 export type HangoutStatus = "open" | "settled";
 
 export interface GroupRecord {

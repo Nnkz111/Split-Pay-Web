@@ -20,7 +20,6 @@ import {
   WifiOff,
   X,
 } from "lucide-react";
-import { useLanguage } from "@/components/LanguageProvider";
 import { QrUploadControl } from "@/components/QrUploadControl";
 import { Header } from "@/components/ui/Header";
 import { NotFoundView } from "@/components/ui/NotFoundView";
@@ -47,7 +46,6 @@ export default function GroupHomePage({
 }) {
   const { token } = use(params);
   const router = useRouter();
-  const { locale, t } = useLanguage();
 
   const [data, setData] = useState<GroupApiResponse | null>(null);
   const [notFound, setNotFound] = useState(false);
@@ -131,9 +129,9 @@ export default function GroupHomePage({
   if (loading && !data) {
     return (
       <div className="flex min-h-dvh flex-col">
-        <Header title={t.app.name} />
+        <Header title="ອະໄຣເອ່ຍ" />
         <div className="flex flex-1 items-center justify-center p-6 text-sm text-[var(--color-ink-muted)]">
-          {t.app.loading}
+          ກຳລັງໂຫຼດ...
         </div>
       </div>
     );
@@ -142,10 +140,10 @@ export default function GroupHomePage({
   if (!data) {
     return (
       <div className="flex min-h-dvh flex-col">
-        <Header title={t.app.name} />
+        <Header title="ອະໄຣເອ່ຍ" />
         <div className="flex flex-1 flex-col items-center justify-center gap-4 p-6 text-center">
           <p className="text-sm text-[var(--color-ink-muted)]">
-            {t.app.syncError}
+            ບໍ່ສາມາດໂຫຼດຂໍ້ມູນໃໝ່ໄດ້
           </p>
           <button
             type="button"
@@ -156,7 +154,7 @@ export default function GroupHomePage({
             className="btn-press inline-flex min-h-[46px] items-center gap-2 rounded-2xl bg-[var(--color-brand)] px-5 text-sm font-semibold text-white"
           >
             <RefreshCw className="h-4 w-4" />
-            <span>{t.app.retry}</span>
+            <span>ລອງໃໝ່</span>
           </button>
         </div>
       </div>
@@ -179,7 +177,7 @@ export default function GroupHomePage({
   const handleCopyGroupLink = async () => {
     const url = `${window.location.origin}/g/${token}`;
     const ok = await copyTextToClipboard(url);
-    showToast(ok ? t.app.copied : t.app.copyFailed, ok ? "success" : "error");
+    showToast(ok ? "ຄັດລອກແລ້ວ" : "ບໍ່ສາມາດຄັດລອກອັດຕະໂນມັດໄດ້. ກະລຸນາເລືອກແລ້ວຄັດລອກເອງ.", ok ? "success" : "error");
   };
 
   const handleMemberUpdated = (updated: MemberView) => {
@@ -207,7 +205,7 @@ export default function GroupHomePage({
         body: JSON.stringify({ name: trimmed }),
       });
       if (!res.ok) {
-        showToast(t.app.genericError, "error");
+        showToast("ເກີດຂໍ້ຜິດພາດ. ກະລຸນາລອງໃໝ່.", "error");
         return;
       }
       const json = await res.json();
@@ -216,7 +214,7 @@ export default function GroupHomePage({
       );
       setNewMemberName("");
     } catch {
-      showToast(t.app.genericError, "error");
+      showToast("ເກີດຂໍ້ຜິດພາດ. ກະລຸນາລອງໃໝ່.", "error");
     } finally {
       setAddingMember(false);
     }
@@ -232,7 +230,7 @@ export default function GroupHomePage({
         body: JSON.stringify({ name: trimmed }),
       });
       if (!res.ok) {
-        showToast(t.app.genericError, "error");
+        showToast("ເກີດຂໍ້ຜິດພາດ. ກະລຸນາລອງໃໝ່.", "error");
         return;
       }
       const json = await res.json();
@@ -240,7 +238,7 @@ export default function GroupHomePage({
       setEditingMemberId(null);
       setEditingMemberName("");
     } catch {
-      showToast(t.app.genericError, "error");
+      showToast("ເກີດຂໍ້ຜິດພາດ. ກະລຸນາລອງໃໝ່.", "error");
     }
   };
 
@@ -252,13 +250,13 @@ export default function GroupHomePage({
         body: JSON.stringify({ hidden: !member.hidden }),
       });
       if (!res.ok) {
-        showToast(t.app.genericError, "error");
+        showToast("ເກີດຂໍ້ຜິດພາດ. ກະລຸນາລອງໃໝ່.", "error");
         return;
       }
       const json = await res.json();
       handleMemberUpdated(json.member);
     } catch {
-      showToast(t.app.genericError, "error");
+      showToast("ເກີດຂໍ້ຜິດພາດ. ກະລຸນາລອງໃໝ່.", "error");
     }
   };
 
@@ -280,11 +278,11 @@ export default function GroupHomePage({
     e.preventDefault();
     setHangoutError(null);
     if (!hangoutTitle.trim()) {
-      setHangoutError(t.groupHome.hangoutValidationTitle);
+      setHangoutError("ກະລຸນາປ້ອນຊື່");
       return;
     }
     if (selectedAttendees.length === 0) {
-      setHangoutError(t.groupHome.hangoutValidationAttendees);
+      setHangoutError("ກະລຸນາເລືອກຢ່າງໜ້ອຍ 1 ຄົນ.");
       return;
     }
     setCreatingHangout(true);
@@ -299,14 +297,14 @@ export default function GroupHomePage({
         }),
       });
       if (!res.ok) {
-        setHangoutError(t.app.genericError);
+        setHangoutError("ເກີດຂໍ້ຜິດພາດ. ກະລຸນາລອງໃໝ່.");
         return;
       }
       const json = await res.json();
       setShowNewHangout(false);
       router.push(`/g/${token}/h/${json.hangout.id}`);
     } catch {
-      setHangoutError(t.app.genericError);
+      setHangoutError("ເກີດຂໍ້ຜິດພາດ. ກະລຸນາລອງໃໝ່.");
     } finally {
       setCreatingHangout(false);
     }
@@ -334,19 +332,19 @@ export default function GroupHomePage({
                     : "bg-[var(--color-brand-soft)] text-[var(--color-brand-dark)]"
                 }`}
               >
-                {isSettled ? t.groupHome.statusSettled : t.groupHome.statusOpen}
+                {isSettled ? "ປິດບິນແລ້ວ" : "ກຳລັງເປີດ"}
               </span>
             </div>
             <div className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-[var(--color-ink-muted)]">
               <span className="inline-flex items-center gap-1">
                 <Calendar className="h-3.5 w-3.5" />
-                {formatDateShort(h.date, locale)}
+                {formatDateShort(h.date)}
               </span>
               <span>
-                {h.attendee_count} {t.groupHome.attendeesCount}
+                {h.attendee_count} ຄົນ
               </span>
               <span>
-                {h.item_count} {t.groupHome.itemsCount}
+                {h.item_count} ລາຍການ
               </span>
             </div>
           </div>
@@ -356,7 +354,7 @@ export default function GroupHomePage({
         <div className="mt-3 flex flex-wrap items-end justify-between gap-2 border-t border-[var(--color-border)]/70 pt-2.5">
           <div>
             <p className="text-[11px] text-[var(--color-ink-muted)]">
-              {t.groupHome.totalLabel}
+              ລວມທັງໝົດ
             </p>
             <p className="tabular-nums text-base font-bold text-[var(--color-ink)]">
               {formatKip(h.total_kip)}
@@ -365,7 +363,7 @@ export default function GroupHomePage({
           {myShare !== undefined && myShare > 0 && (
             <div className="text-right">
               <p className="text-[11px] text-[var(--color-ink-muted)]">
-                {t.groupHome.myShareLabel}
+                ສ່ວນຂອງຂ້ອຍ
               </p>
               <p className="tabular-nums text-sm font-semibold text-[var(--color-brand-dark)]">
                 {formatKip(myShare)}
@@ -375,11 +373,11 @@ export default function GroupHomePage({
           <div className="ml-auto text-right text-xs font-medium">
             {h.pending_transfer_count > 0 ? (
               <span className="text-[var(--color-negative)]">
-                {h.pending_transfer_count} {t.groupHome.toPayCount}
+                {h.pending_transfer_count} ລາຍການລໍຖ້າໂອນ
               </span>
             ) : h.item_count > 0 ? (
               <span className="text-[var(--color-positive)]">
-                {t.groupHome.allSettledLabel}
+                ຈ່າຍຄົບແລ້ວ
               </span>
             ) : null}
           </div>
@@ -396,11 +394,11 @@ export default function GroupHomePage({
           <button
             type="button"
             onClick={handleCopyGroupLink}
-            aria-label={t.groupHome.copyLink}
+            aria-label="ຄັດລອກລິ້ງ"
             className="btn-press inline-flex min-h-[40px] items-center gap-1.5 rounded-full border border-[var(--color-border)] bg-white px-3 text-xs font-semibold text-[var(--color-ink)] hover:bg-[var(--color-surface-muted)]"
           >
             <Copy className="h-3.5 w-3.5 text-[var(--color-brand)]" />
-            <span className="hidden sm:inline">{t.groupHome.copyLink}</span>
+            <span className="hidden sm:inline">ຄັດລອກລິ້ງ</span>
           </button>
         }
       />
@@ -408,7 +406,7 @@ export default function GroupHomePage({
       <main className="flex-1 space-y-5 px-4 py-4">
         {data.localMode && (
           <p className="rounded-2xl bg-[#FFF7ED] px-3.5 py-2.5 text-xs text-[#9A3412]">
-            {t.app.devStoreNotice}
+            ໂໝດທົດລອງໃນເຄື່ອງ: ຂໍ້ມູນຖືກເກັບໄວ້ໃນເຄື່ອງນີ້ຈົນກວ່າຈະຕັ້ງຄ່າ Supabase.
           </p>
         )}
 
@@ -416,14 +414,14 @@ export default function GroupHomePage({
           <div className="flex items-center justify-between gap-2 rounded-2xl bg-[#FFF7ED] px-3.5 py-2.5 text-xs font-medium text-[#9A3412]">
             <span className="flex items-center gap-1.5">
               <WifiOff className="h-4 w-4 shrink-0" />
-              {isOffline ? t.app.offline : t.app.syncError}
+              {isOffline ? "ອອຟໄລ — ສະແດງຂໍ້ມູນຫຼ້າສຸດ" : "ບໍ່ສາມາດໂຫຼດຂໍ້ມູນໃໝ່ໄດ້"}
             </span>
             <button
               type="button"
               onClick={() => void triggerReload()}
               className="rounded-lg bg-white px-2.5 py-1 font-semibold ring-1 ring-[#FDBA74]"
             >
-              {t.app.retry}
+              ລອງໃໝ່
             </button>
           </div>
         )}
@@ -437,10 +435,10 @@ export default function GroupHomePage({
               </div>
               <div className="min-w-0">
                 <p className="text-xs text-[var(--color-ink-muted)]">
-                  {t.groupHome.rememberedAs}
+                  ທ່ານແມ່ນ
                 </p>
                 <p className="truncate text-base font-bold text-[var(--color-ink)]">
-                  {meMember ? meMember.name : t.groupHome.notPickedYet}
+                  {meMember ? meMember.name : "ເລືອກຊື່ຂອງທ່ານ"}
                 </p>
               </div>
             </div>
@@ -449,7 +447,7 @@ export default function GroupHomePage({
               onClick={() => setShowPickMe(true)}
               className="btn-press min-h-[40px] shrink-0 rounded-full border border-[var(--color-border)] bg-[var(--color-bg)] px-3.5 text-xs font-semibold text-[var(--color-ink)] hover:bg-[var(--color-surface-muted)]"
             >
-              {t.groupHome.changeMe}
+              ປ່ຽນ
             </button>
           </div>
 
@@ -470,7 +468,7 @@ export default function GroupHomePage({
         <section className="space-y-2.5">
           <div className="flex items-center justify-between">
             <h2 className="text-sm font-bold text-[var(--color-ink)]">
-              {t.groupHome.openHangouts}
+              ລາຍການທີ່ກຳລັງເປີດຢູ່
             </h2>
             <span className="rounded-full bg-[var(--color-surface-muted)] px-2 py-0.5 text-xs font-semibold text-[var(--color-ink-muted)]">
               {openHangouts.length}
@@ -480,7 +478,7 @@ export default function GroupHomePage({
           {openHangouts.length === 0 && pastHangouts.length === 0 ? (
             <div className="rounded-3xl border border-dashed border-[var(--color-border)] bg-white/70 p-6 text-center">
               <p className="mb-3 text-sm text-[var(--color-ink-muted)]">
-                {t.groupHome.noHangoutsYet}
+                ຍັງບໍ່ມີລາຍການ
               </p>
               <button
                 type="button"
@@ -488,7 +486,7 @@ export default function GroupHomePage({
                 className="btn-press inline-flex min-h-[46px] items-center gap-2 rounded-2xl bg-[var(--color-brand)] px-5 text-sm font-semibold text-white hover:bg-[var(--color-brand-dark)]"
               >
                 <Plus className="h-4 w-4" />
-                <span>{t.groupHome.newHangoutBtn}</span>
+                <span>ສ້າງນັດໃໝ່</span>
               </button>
             </div>
           ) : openHangouts.length === 0 ? (
@@ -507,7 +505,7 @@ export default function GroupHomePage({
           <section className="space-y-2.5">
             <div className="flex items-center justify-between">
               <h2 className="text-sm font-bold text-[var(--color-ink)]">
-                {t.groupHome.pastHangouts}
+                ນັດທີ່ຜ່ານມາ
               </h2>
               <span className="rounded-full bg-[var(--color-surface-muted)] px-2 py-0.5 text-xs font-semibold text-[var(--color-ink-muted)]">
                 {pastHangouts.length}
@@ -524,7 +522,7 @@ export default function GroupHomePage({
           <div className="flex items-center justify-between gap-2">
             <h2 className="flex items-center gap-2 text-sm font-bold text-[var(--color-ink)]">
               <Users className="h-4 w-4 text-[var(--color-brand)]" />
-              <span>{t.groupHome.membersTitle}</span>
+              <span>ສະມາຊິກ</span>
               <span className="rounded-full bg-[var(--color-surface-muted)] px-2 py-0.5 text-xs font-semibold text-[var(--color-ink-muted)]">
                 {activeMembers.length}
               </span>
@@ -536,8 +534,8 @@ export default function GroupHomePage({
                 className="text-xs font-semibold text-[var(--color-brand)]"
               >
                 {showHidden
-                  ? t.groupHome.hideHiddenToggle
-                  : `${t.groupHome.showHiddenToggle} (${hiddenMembers.length})`}
+                  ? "ເຊື່ອງຄົນທີ່ເຊື່ອງ"
+                  : `ສະແດງຄົນທີ່ເຊື່ອງ (${hiddenMembers.length})`}
               </button>
             )}
           </div>
@@ -589,7 +587,7 @@ export default function GroupHomePage({
                         </span>
                         {member.hidden && (
                           <span className="rounded-full bg-[var(--color-surface-muted)] px-2 py-0.5 text-[10px] font-semibold text-[var(--color-ink-muted)]">
-                            {t.groupHome.hiddenBadge}
+                            ເຊື່ອງໄວ້
                           </span>
                         )}
                         {member.qr_url && (
@@ -599,7 +597,7 @@ export default function GroupHomePage({
                             className="inline-flex items-center gap-1 rounded-full bg-[var(--color-brand-soft)] px-2 py-0.5 text-[10px] font-bold text-[var(--color-brand-dark)]"
                           >
                             <QrCode className="h-3 w-3" />
-                            {t.groupHome.qrBadge}
+                            QR
                           </button>
                         )}
                       </div>
@@ -610,7 +608,7 @@ export default function GroupHomePage({
                             setEditingMemberId(member.id);
                             setEditingMemberName(member.name);
                           }}
-                          aria-label={t.groupHome.renameMember}
+                          aria-label="ປ່ຽນຊື່"
                           className="btn-press inline-flex h-9 w-9 items-center justify-center rounded-xl text-[var(--color-ink-muted)] hover:bg-[var(--color-surface-muted)] hover:text-[var(--color-ink)]"
                         >
                           <Pencil className="h-4 w-4" />
@@ -620,8 +618,8 @@ export default function GroupHomePage({
                           onClick={() => void handleToggleHideMember(member)}
                           aria-label={
                             member.hidden
-                              ? t.groupHome.showMember
-                              : t.groupHome.hideMember
+                              ? "ສະແດງ"
+                              : "ເຊື່ອງ"
                           }
                           className="btn-press inline-flex h-9 w-9 items-center justify-center rounded-xl text-[var(--color-ink-muted)] hover:bg-[var(--color-surface-muted)] hover:text-[var(--color-ink)]"
                         >
@@ -644,7 +642,7 @@ export default function GroupHomePage({
               type="text"
               value={newMemberName}
               onChange={(e) => setNewMemberName(e.target.value)}
-              placeholder={t.groupHome.addMemberPlaceholder}
+              placeholder="ຊື່ໝູ່ໃໝ່"
               maxLength={60}
               className="min-h-[44px] flex-1 rounded-2xl border border-[var(--color-border)] bg-[var(--color-bg)] px-3.5 text-sm outline-none focus:border-[var(--color-brand)] focus:bg-white"
             />
@@ -654,12 +652,12 @@ export default function GroupHomePage({
               className="btn-press inline-flex min-h-[44px] items-center gap-1.5 rounded-2xl bg-[var(--color-ink)] px-4 text-sm font-semibold text-white disabled:opacity-40"
             >
               <UserPlus className="h-4 w-4" />
-              <span>{t.groupHome.addMemberBtn}</span>
+              <span>ເພີ່ມໝູ່</span>
             </button>
           </form>
 
           <p className="text-[11px] text-[var(--color-ink-muted)]">
-            {t.groupHome.hasHistoryNote}
+            ສະມາຊິກທີ່ມີປະຫວັດແລ້ວຈະຖືກເຊື່ອງແທນການລຶບ.
           </p>
         </section>
       </main>
@@ -672,7 +670,7 @@ export default function GroupHomePage({
           className="btn-press flex min-h-[50px] w-full items-center justify-center gap-2 rounded-2xl bg-[var(--color-brand)] px-6 text-base font-bold text-white shadow-sm hover:bg-[var(--color-brand-dark)]"
         >
           <Plus className="h-5 w-5" />
-          <span>{t.groupHome.newHangoutBtn}</span>
+          <span>ເລີ່ມນັດໃໝ່</span>
         </button>
       </div>
 
@@ -683,17 +681,17 @@ export default function GroupHomePage({
             <div className="mb-3 flex items-start justify-between gap-2">
               <div>
                 <h2 className="text-xl font-bold text-[var(--color-ink)]">
-                  {t.groupHome.whoAreYouTitle}
+                  ທ່ານແມ່ນໃຜ?
                 </h2>
                 <p className="mt-1 text-sm text-[var(--color-ink-muted)]">
-                  {t.groupHome.whoAreYouSubtitle}
+                  ເລືອກຊື່ຂອງທ່ານເທື່ອດຽວ ເພື່ອໃຫ້ໂທລະສັບຈື່ໄວ້. ປ່ຽນພາຍຫຼັງໄດ້.
                 </p>
               </div>
               {meId && (
                 <button
                   type="button"
                   onClick={() => setShowPickMe(false)}
-                  aria-label={t.app.close}
+                  aria-label="ປິດ"
                   className="inline-flex h-10 w-10 items-center justify-center rounded-full bg-[var(--color-surface-muted)]"
                 >
                   <X className="h-5 w-5" />
@@ -725,7 +723,7 @@ export default function GroupHomePage({
             {meMember && (
               <div className="mb-4 border-t border-[var(--color-border)] pt-4">
                 <p className="mb-2 text-xs font-semibold text-[var(--color-ink-muted)]">
-                  {t.groupHome.qrOptionalNote}
+                  ບໍ່ບັງຄັບ — ຮູບຈາກແອັບທະນາຄານຂອງທ່ານ
                 </p>
                 <QrUploadControl
                   token={token}
@@ -742,7 +740,7 @@ export default function GroupHomePage({
               onClick={() => setShowPickMe(false)}
               className="btn-press min-h-[48px] w-full rounded-2xl bg-[var(--color-ink)] px-5 text-sm font-bold text-white"
             >
-              {meMember ? t.app.done : t.groupHome.pickMeUploadLater}
+              {meMember ? "ສຳເລັດ" : "ຂ້າມໄປກ່ອນ"}
             </button>
           </div>
         </div>
@@ -761,7 +759,7 @@ export default function GroupHomePage({
           >
             <div className="flex items-center justify-between gap-2">
               <h2 className="text-xl font-bold text-[var(--color-ink)]">
-                {t.groupHome.newHangoutModalTitle}
+                ເລີ່ມນັດໃໝ່
               </h2>
               <button
                 type="button"
@@ -777,14 +775,14 @@ export default function GroupHomePage({
                 htmlFor="hangout-title"
                 className="block text-sm font-semibold text-[var(--color-ink)]"
               >
-                {t.groupHome.hangoutTitleLabel}
+                ຊື່ນັດ
               </label>
               <input
                 id="hangout-title"
                 type="text"
                 value={hangoutTitle}
                 onChange={(e) => setHangoutTitle(e.target.value)}
-                placeholder={t.groupHome.hangoutTitlePlaceholder}
+                placeholder="ເຊັ່ນ: ກິນເຫຼົ້າວັນສຸກ"
                 maxLength={100}
                 autoFocus
                 className="min-h-[48px] w-full rounded-2xl border border-[var(--color-border)] bg-[var(--color-bg)] px-4 outline-none focus:border-[var(--color-brand)] focus:bg-white"
@@ -796,7 +794,7 @@ export default function GroupHomePage({
                 htmlFor="hangout-date"
                 className="block text-sm font-semibold text-[var(--color-ink)]"
               >
-                {t.groupHome.hangoutDateLabel}
+                ວັນທີ
               </label>
               <input
                 id="hangout-date"
@@ -810,7 +808,7 @@ export default function GroupHomePage({
             <div className="space-y-2">
               <div className="flex items-center justify-between">
                 <label className="text-sm font-semibold text-[var(--color-ink)]">
-                  {t.groupHome.whoCameLabel}
+                  ໃຜມາແດ່?
                 </label>
                 <div className="flex gap-2">
                   <button
@@ -820,14 +818,14 @@ export default function GroupHomePage({
                     }
                     className="text-xs font-semibold text-[var(--color-brand)]"
                   >
-                    {t.groupHome.selectAll}
+                    ທັງໝົດ
                   </button>
                   <button
                     type="button"
                     onClick={() => setSelectedAttendees([])}
                     className="text-xs font-semibold text-[var(--color-ink-muted)]"
                   >
-                    {t.groupHome.selectNone}
+                    ບໍ່ເລືອກ
                   </button>
                 </div>
               </div>
@@ -866,8 +864,8 @@ export default function GroupHomePage({
               className="btn-press min-h-[52px] w-full rounded-2xl bg-[var(--color-brand)] px-6 text-base font-bold text-white hover:bg-[var(--color-brand-dark)] disabled:opacity-60"
             >
               {creatingHangout
-                ? t.app.saving
-                : t.groupHome.createHangoutBtn}
+                ? "ກຳລັງບັນທຶກ..."
+                : "ເລີ່ມນັດ"}
             </button>
           </form>
         </div>

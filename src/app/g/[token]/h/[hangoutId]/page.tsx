@@ -16,7 +16,6 @@ import {
   WifiOff,
   X,
 } from "lucide-react";
-import { useLanguage } from "@/components/LanguageProvider";
 import { Header } from "@/components/ui/Header";
 import { NotFoundView } from "@/components/ui/NotFoundView";
 import { Toast } from "@/components/ui/Toast";
@@ -42,7 +41,6 @@ function HangoutPageInner({
 }) {
   const router = useRouter();
   const searchParams = useSearchParams();
-  const { locale, t } = useLanguage();
 
   const [data, setData] = useState<HangoutApiResponse | null>(null);
   const [notFound, setNotFound] = useState(false);
@@ -120,21 +118,21 @@ function HangoutPageInner({
           body: JSON.stringify({ restore: true }),
         });
         if (res.ok) {
-          setToast({ message: t.hangout.itemRestoredToast, tone: "success" });
+          setToast({ message: "ກູ້ຄືນລາຍການແລ້ວ", tone: "success" });
           await loadData();
         }
       } catch {
-        setToast({ message: t.app.genericError, tone: "error" });
+        setToast({ message: "ເກີດຂໍ້ຜິດພາດ. ກະລຸນາລອງໃໝ່.", tone: "error" });
       }
     };
 
     setToast({
-      message: t.hangout.itemDeletedToast,
-      actionLabel: t.app.undo,
+      message: "ລຶບລາຍການແລ້ວ",
+      actionLabel: "ກູ້ຄືນ",
       onAction: () => void handleUndo(),
     });
     router.replace(`/g/${token}/h/${hangoutId}`, { scroll: false });
-  }, [searchParams, token, hangoutId, router, loadData, t]);
+  }, [searchParams, token, hangoutId, router, loadData]);
 
   const { isOffline, triggerReload } = useAutoReload(loadData, {
     intervalMs: 5000,
@@ -146,9 +144,9 @@ function HangoutPageInner({
   if (loading && !data) {
     return (
       <div className="flex min-h-dvh flex-col">
-        <Header title={t.app.name} backHref={`/g/${token}`} />
+        <Header title="ອະໄຣເອ່ຍ" backHref={`/g/${token}`} />
         <div className="flex flex-1 items-center justify-center p-6 text-sm text-[var(--color-ink-muted)]">
-          {t.app.loading}
+          ກຳລັງໂຫຼດ...
         </div>
       </div>
     );
@@ -157,10 +155,10 @@ function HangoutPageInner({
   if (!data) {
     return (
       <div className="flex min-h-dvh flex-col">
-        <Header title={t.app.name} backHref={`/g/${token}`} />
+        <Header title="ອະໄຣເອ່ຍ" backHref={`/g/${token}`} />
         <div className="flex flex-1 flex-col items-center justify-center gap-4 p-6 text-center">
           <p className="text-sm text-[var(--color-ink-muted)]">
-            {t.app.syncError}
+            ບໍ່ສາມາດໂຫຼດຂໍ້ມູນໃໝ່ໄດ້
           </p>
           <button
             type="button"
@@ -171,7 +169,7 @@ function HangoutPageInner({
             className="btn-press inline-flex min-h-[46px] items-center gap-2 rounded-2xl bg-[var(--color-brand)] px-5 text-sm font-semibold text-white"
           >
             <RefreshCw className="h-4 w-4" />
-            <span>{t.app.retry}</span>
+            <span>ລອງໃໝ່</span>
           </button>
         </div>
       </div>
@@ -212,7 +210,7 @@ function HangoutPageInner({
         }),
       });
       if (!res.ok) {
-        setToast({ message: t.app.genericError, tone: "error" });
+        setToast({ message: "ເກີດຂໍ້ຜິດພາດ. ກະລຸນາລອງໃໝ່.", tone: "error" });
         return;
       }
       const json = await res.json();
@@ -226,7 +224,7 @@ function HangoutPageInner({
         setNewlyAddedIds(json.addedMemberIds);
       }
     } catch {
-      setToast({ message: t.app.genericError, tone: "error" });
+      setToast({ message: "ເກີດຂໍ້ຜິດພາດ. ກະລຸນາລອງໃໝ່.", tone: "error" });
     } finally {
       setSavingHangout(false);
     }
@@ -270,9 +268,9 @@ function HangoutPageInner({
       setShowReviewModal(false);
       setNewlyAddedIds((prev) => prev.filter((id) => id !== reviewMemberId));
       await loadData();
-      setToast({ message: t.app.synced, tone: "success" });
+      setToast({ message: "ອັບເດດແລ້ວ", tone: "success" });
     } catch {
-      setToast({ message: t.app.genericError, tone: "error" });
+      setToast({ message: "ເກີດຂໍ້ຜິດພາດ. ກະລຸນາລອງໃໝ່.", tone: "error" });
     } finally {
       setApplyingReview(false);
     }
@@ -287,7 +285,7 @@ function HangoutPageInner({
 
     const initialCheck = validateImageClientSide(rawFile);
     if (initialCheck === "INVALID_TYPE") {
-      setToast({ message: t.app.imageOnlyError, tone: "error" });
+      setToast({ message: "ກະລຸນາເລືອກໄຟລ໌ຮູບພາບ (JPG, PNG, WebP ຫຼື GIF).", tone: "error" });
       return;
     }
 
@@ -297,7 +295,7 @@ function HangoutPageInner({
       const compressed = await compressReceiptImage(rawFile);
       const finalCheck = validateImageClientSide(compressed);
       if (finalCheck === "TOO_LARGE") {
-        setToast({ message: t.app.imageTooLargeError, tone: "error" });
+        setToast({ message: "ຮູບພາບຕ້ອງມີຂະໜາດບໍ່ເກີນ 5 MB.", tone: "error" });
         return;
       }
 
@@ -317,18 +315,18 @@ function HangoutPageInner({
         setToast({
           message:
             err.code === "FILE_TOO_LARGE"
-              ? t.app.imageTooLargeError
+              ? "ຮູບພາບຕ້ອງມີຂະໜາດບໍ່ເກີນ 5 MB."
               : err.code === "INVALID_IMAGE"
-                ? t.app.imageOnlyError
-                : t.app.genericError,
+                ? "ກະລຸນາເລືອກໄຟລ໌ຮູບພາບ (JPG, PNG, WebP ຫຼື GIF)."
+                : "ເກີດຂໍ້ຜິດພາດ. ກະລຸນາລອງໃໝ່.",
           tone: "error",
         });
         return;
       }
       await loadData();
-      setToast({ message: t.app.synced, tone: "success" });
+      setToast({ message: "ອັບເດດແລ້ວ", tone: "success" });
     } catch {
-      setToast({ message: t.app.genericError, tone: "error" });
+      setToast({ message: "ເກີດຂໍ້ຜິດພາດ. ກະລຸນາລອງໃໝ່.", tone: "error" });
     } finally {
       setUploadingReceipt(false);
     }
@@ -340,13 +338,13 @@ function HangoutPageInner({
         method: "DELETE",
       });
       if (!res.ok) {
-        setToast({ message: t.app.genericError, tone: "error" });
+        setToast({ message: "ເກີດຂໍ້ຜິດພາດ. ກະລຸນາລອງໃໝ່.", tone: "error" });
         return;
       }
       setPreviewReceipt(null);
       await loadData();
     } catch {
-      setToast({ message: t.app.genericError, tone: "error" });
+      setToast({ message: "ເກີດຂໍ້ຜິດພາດ. ກະລຸນາລອງໃໝ່.", tone: "error" });
     }
   };
 
@@ -354,11 +352,11 @@ function HangoutPageInner({
     <div className="flex min-h-dvh flex-col pb-28">
       <Header
         title={data.hangout.title}
-        subtitle={`${formatDateShort(data.hangout.date, locale)} · ${
-          isSettled ? t.hangout.statusSettled : t.hangout.statusOpen
+        subtitle={`${formatDateShort(data.hangout.date)} · ${
+          isSettled ? "ປິດບິນແລ້ວ" : "ກຳລັງເປີດ"
         }`}
         backHref={`/g/${token}`}
-        backLabel={t.hangout.backToGroup}
+        backLabel="ກຸ່ມ"
       />
 
       <main className="flex-1 space-y-4 px-4 py-4">
@@ -366,14 +364,14 @@ function HangoutPageInner({
           <div className="flex items-center justify-between gap-2 rounded-2xl bg-[#FFF7ED] px-3.5 py-2.5 text-xs font-medium text-[#9A3412]">
             <span className="flex items-center gap-1.5">
               <WifiOff className="h-4 w-4 shrink-0" />
-              {isOffline ? t.app.offline : t.app.syncError}
+              {isOffline ? "ອອຟໄລ — ສະແດງຂໍ້ມູນຫຼ້າສຸດ" : "ບໍ່ສາມາດໂຫຼດຂໍ້ມູນໃໝ່ໄດ້"}
             </span>
             <button
               type="button"
               onClick={() => void triggerReload()}
               className="rounded-lg bg-white px-2.5 py-1 font-semibold ring-1 ring-[#FDBA74]"
             >
-              {t.app.retry}
+              ລອງໃໝ່
             </button>
           </div>
         )}
@@ -382,25 +380,25 @@ function HangoutPageInner({
         <section className="grid grid-cols-2 gap-3 rounded-3xl border border-[var(--color-border)] bg-white p-4 shadow-xs">
           <div>
             <p className="text-xs font-medium text-[var(--color-ink-muted)]">
-              {t.hangout.runningTotal}
+              ຍອດລວມປັດຈຸບັນ
             </p>
             <p className="tabular-nums mt-0.5 text-2xl font-bold tracking-tight text-[var(--color-ink)]">
               {formatKip(data.calculation.totalKip)}
             </p>
             <p className="mt-0.5 text-[11px] text-[var(--color-ink-muted)]">
-              {data.items.length} {t.groupHome.itemsCount}
+              {data.items.length} ລາຍການ
             </p>
           </div>
           <div className="border-l border-[var(--color-border)] pl-3">
             <p className="text-xs font-medium text-[var(--color-ink-muted)]">
-              {t.hangout.myShare}
+              ສ່ວນຂອງຂ້ອຍ
             </p>
             <p className="tabular-nums mt-0.5 text-2xl font-bold tracking-tight text-[var(--color-brand-dark)]">
               {myBalance ? formatKip(myBalance.shareKip) : "—"}
             </p>
             {myBalance && myBalance.paidKip > 0 && (
               <p className="tabular-nums mt-0.5 text-[11px] text-[var(--color-ink-muted)]">
-                {t.hangout.myPaid}: {formatKip(myBalance.paidKip)}
+                ຂ້ອຍຈ່າຍໄປ: {formatKip(myBalance.paidKip)}
               </p>
             )}
           </div>
@@ -408,7 +406,7 @@ function HangoutPageInner({
 
         {isSettled && (
           <div className="rounded-2xl bg-[var(--color-positive-soft)] px-4 py-2.5 text-xs font-medium text-[var(--color-positive)]">
-            {t.hangout.reopenNote}
+            ປິດບິນແລ້ວ — ຍັງສາມາດເພີ່ມລາຍການທີ່ລືມໄດ້ທຸກເມື່ອ.
           </div>
         )}
 
@@ -419,14 +417,14 @@ function HangoutPageInner({
               <UserPlus className="mt-0.5 h-4 w-4 shrink-0" />
               <div className="min-w-0 flex-1">
                 <p className="font-bold">
-                  {t.hangout.newlyAddedReviewTitle}:{" "}
+                  ມີໝູ່ໃໝ່ເຂົ້າຮ່ວມນັດ:{" "}
                   {newlyAddedIds
                     .map((id) => memberMap.get(id)?.name)
                     .filter(Boolean)
                     .join(", ")}
                 </p>
                 <p className="mt-0.5 text-xs leading-relaxed">
-                  {t.hangout.newlyAddedReviewBody}
+                  ລະບົບຍັງບໍ່ໄດ້ເພີ່ມເຂົ້າໃນລາຍການເກົ່າອັດຕະໂນມັດ. ກະລຸນາກວດເພື່ອເລືອກລາຍການທີ່ຕ້ອງຫານຮ່ວມກັນ.
                 </p>
               </div>
             </div>
@@ -438,7 +436,7 @@ function HangoutPageInner({
                   onClick={() => openReviewItems(id)}
                   className="btn-press min-h-[38px] rounded-xl bg-[#C2410C] px-3 text-xs font-semibold text-white"
                 >
-                  {t.hangout.reviewItemsBtn}: {memberMap.get(id)?.name}
+                  ກວດລາຍການ: {memberMap.get(id)?.name}
                 </button>
               ))}
               <button
@@ -446,7 +444,7 @@ function HangoutPageInner({
                 onClick={() => setNewlyAddedIds([])}
                 className="btn-press min-h-[38px] rounded-xl bg-white px-3 text-xs font-semibold text-[#9A3412] ring-1 ring-[#FDBA74]"
               >
-                {t.hangout.dismissBtn}
+                ປິດ
               </button>
             </div>
           </section>
@@ -457,7 +455,7 @@ function HangoutPageInner({
           <div className="mb-2 flex items-center justify-between gap-2">
             <h2 className="flex items-center gap-1.5 text-sm font-bold text-[var(--color-ink)]">
               <Users className="h-4 w-4 text-[var(--color-brand)]" />
-              <span>{t.hangout.attendeesTitle}</span>
+              <span>ຜູ້ເຂົ້າຮ່ວມ</span>
               <span className="rounded-full bg-[var(--color-surface-muted)] px-2 py-0.5 text-xs font-semibold text-[var(--color-ink-muted)]">
                 {attendees.length}
               </span>
@@ -467,7 +465,7 @@ function HangoutPageInner({
               onClick={openEditHangout}
               className="btn-press min-h-[36px] rounded-full border border-[var(--color-border)] bg-[var(--color-bg)] px-3 text-xs font-semibold text-[var(--color-ink)]"
             >
-              {t.hangout.editAttendees}
+              ແກ້ໄຂ
             </button>
           </div>
           <div className="flex flex-wrap gap-1.5">
@@ -490,20 +488,20 @@ function HangoutPageInner({
         <section className="space-y-2.5">
           <div className="flex items-center justify-between">
             <h2 className="text-sm font-bold text-[var(--color-ink)]">
-              {t.hangout.itemsTitle}
+              ລາຍການຊື້
             </h2>
             <span className="text-xs text-[var(--color-ink-muted)]">
-              {data.items.length > 0 ? t.hangout.tapToEdit : ""}
+              {data.items.length > 0 ? "ກົດເພື່ອແກ້ໄຂ" : ""}
             </span>
           </div>
 
           {data.items.length === 0 ? (
             <div className="rounded-3xl border border-dashed border-[var(--color-border)] bg-white/70 p-6 text-center">
               <p className="font-semibold text-[var(--color-ink)]">
-                {t.hangout.noItemsTitle}
+                ຍັງບໍ່ມີລາຍການ
               </p>
               <p className="mt-1 text-xs text-[var(--color-ink-muted)]">
-                {t.hangout.noItemsBody}
+                ກົດ ເພີ່ມລາຍການ ເພື່ອບັນທຶກສິ່ງທີ່ຊື້.
               </p>
             </div>
           ) : (
@@ -542,16 +540,16 @@ function HangoutPageInner({
 
                     <div className="mt-1.5 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-[var(--color-ink-muted)]">
                       <span>
-                        {t.hangout.paidBy}:{" "}
+                        ຈ່າຍໂດຍ:{" "}
                         <strong className="font-semibold text-[var(--color-ink)]">
                           {payerName}
                         </strong>
                       </span>
                       <span>
-                        {t.hangout.sharedBy}:{" "}
+                        ຫານໂດຍ:{" "}
                         <strong className="font-semibold text-[var(--color-brand-dark)]">
                           {allAttendeesShared
-                            ? `${t.hangout.allPresent} (${attendees.length})`
+                            ? `ທຸກຄົນ (${attendees.length})`
                             : sharerNames}
                         </strong>
                       </span>
@@ -559,9 +557,9 @@ function HangoutPageInner({
 
                     {(addedBy || updatedBy) && (
                       <p className="mt-1 text-[11px] text-[var(--color-ink-muted)]/85">
-                        {addedBy ? `${t.hangout.addedBy}: ${addedBy}` : ""}
+                        {addedBy ? `ເພີ່ມໂດຍ: ${addedBy}` : ""}
                         {addedBy && updatedBy ? " · " : ""}
-                        {updatedBy ? `${t.hangout.updatedBy}: ${updatedBy}` : ""}
+                        {updatedBy ? `ແກ້ໄຂໂດຍ: ${updatedBy}` : ""}
                       </p>
                     )}
                   </Link>
@@ -576,10 +574,10 @@ function HangoutPageInner({
           <div className="flex items-start justify-between gap-2">
             <div>
               <h2 className="text-sm font-bold text-[var(--color-ink)]">
-                {t.hangout.receiptsTitle}
+                ຮູບໃບບິນ (ບໍ່ໃສ່ກະໄດ້)
               </h2>
               <p className="text-xs text-[var(--color-ink-muted)]">
-                {t.hangout.receiptsSubtitle}
+                ບໍ່ບັງຄັບ — ລະບົບຈະຫຍໍ້ຂະໜາດຮູບໃຫ້ກ່ອນອັບໂຫຼດ.
               </p>
             </div>
             <input
@@ -598,15 +596,15 @@ function HangoutPageInner({
               <Camera className="h-4 w-4" />
               <span>
                 {uploadingReceipt
-                  ? t.hangout.uploadingReceipt
-                  : t.hangout.addReceiptBtn}
+                  ? "ກຳລັງຫຍໍ້ ແລະ ອັບໂຫຼດ..."
+                  : "ເພີ່ມຮູບໃບບິນ"}
               </span>
             </button>
           </div>
 
           {data.receipts.length === 0 ? (
             <p className="text-xs text-[var(--color-ink-muted)]">
-              {t.hangout.noReceipts}
+              ຍັງບໍ່ມີຮູບໃບບິນ.
             </p>
           ) : (
             <div className="grid grid-cols-3 gap-2">
@@ -637,14 +635,14 @@ function HangoutPageInner({
             className="btn-press inline-flex min-h-[50px] items-center justify-center gap-2 rounded-2xl bg-[var(--color-brand)] px-4 text-sm font-bold text-white shadow-sm hover:bg-[var(--color-brand-dark)]"
           >
             <Plus className="h-5 w-5" />
-            <span>{t.hangout.addItemBtn}</span>
+            <span>ເພີ່ມລາຍການ</span>
           </Link>
           <Link
             href={`/g/${token}/h/${hangoutId}/summary`}
             className="btn-press inline-flex min-h-[50px] items-center justify-center gap-2 rounded-2xl border border-[var(--color-border)] bg-white px-4 text-sm font-bold text-[var(--color-ink)] shadow-xs hover:bg-[var(--color-surface-muted)]"
           >
             <PieChart className="h-4 w-4 text-[var(--color-brand)]" />
-            <span>{t.hangout.summaryBtn}</span>
+            <span>ສະຫຼຸບ</span>
           </Link>
         </div>
       </div>
@@ -662,7 +660,7 @@ function HangoutPageInner({
           >
             <div className="flex items-center justify-between">
               <h2 className="text-lg font-bold text-[var(--color-ink)]">
-                {t.hangout.editHangoutTitle}
+                ແກ້ໄຂຂໍ້ມູນນັດ
               </h2>
               <button
                 type="button"
@@ -675,7 +673,7 @@ function HangoutPageInner({
 
             <div className="space-y-1.5">
               <label className="block text-sm font-semibold">
-                {t.hangout.hangoutTitleLabel}
+                ຊື່ນັດ
               </label>
               <input
                 type="text"
@@ -689,7 +687,7 @@ function HangoutPageInner({
             <div className="space-y-1.5">
               <label className="flex items-center gap-1.5 text-sm font-semibold">
                 <Calendar className="h-4 w-4 text-[var(--color-brand)]" />
-                {t.hangout.hangoutDateLabel}
+                ວັນທີ
               </label>
               <input
                 type="date"
@@ -701,7 +699,7 @@ function HangoutPageInner({
 
             <div className="space-y-2">
               <label className="block text-sm font-semibold">
-                {t.hangout.attendeesTitle}
+                ຜູ້ເຂົ້າຮ່ວມ
               </label>
               <div className="flex flex-wrap gap-2">
                 {selectableMembers.map((m) => {
@@ -736,7 +734,7 @@ function HangoutPageInner({
               disabled={savingHangout || !editTitle.trim() || editAttendees.length === 0}
               className="btn-press min-h-[50px] w-full rounded-2xl bg-[var(--color-brand)] px-5 text-base font-bold text-white disabled:opacity-50"
             >
-              {savingHangout ? t.app.saving : t.hangout.saveAttendees}
+              {savingHangout ? "ກຳລັງບັນທຶກ..." : "ບັນທຶກລາຍຊື່"}
             </button>
           </form>
         </div>
@@ -755,11 +753,11 @@ function HangoutPageInner({
             <div className="flex items-start justify-between gap-2">
               <div>
                 <h2 className="text-lg font-bold text-[var(--color-ink)]">
-                  {t.hangout.reviewModalTitle} (
+                  ເພີ່ມເຂົ້າໃນລາຍການເກົ່າບໍ່? (
                   {memberMap.get(reviewMemberId)?.name})
                 </h2>
                 <p className="text-xs text-[var(--color-ink-muted)]">
-                  {t.hangout.reviewModalSubtitle}
+                  ກົດເລືອກລາຍການທີ່ໝູ່ຄົນນີ້ຕ້ອງຫານນຳ.
                 </p>
               </div>
               <button
@@ -819,7 +817,7 @@ function HangoutPageInner({
               onClick={() => void handleApplyReview()}
               className="btn-press min-h-[50px] w-full rounded-2xl bg-[var(--color-brand)] text-base font-bold text-white disabled:opacity-50"
             >
-              {applyingReview ? t.app.saving : t.hangout.saveReviewBtn}
+              {applyingReview ? "ກຳລັງບັນທຶກ..." : "ບັນທຶກການປ່ຽນແປງ"}
             </button>
           </div>
         </div>
@@ -838,10 +836,10 @@ function HangoutPageInner({
             <div className="flex items-center justify-between text-white">
               <span className="text-xs opacity-80">
                 {previewReceipt.uploaded_by
-                  ? `${t.hangout.addedBy}: ${
+                  ? `ເພີ່ມໂດຍ: ${
                       memberMap.get(previewReceipt.uploaded_by)?.name ?? ""
                     }`
-                  : t.hangout.receiptsTitle}
+                  : "ຮູບໃບບິນ"}
               </span>
               <button
                 type="button"
@@ -859,14 +857,14 @@ function HangoutPageInner({
             <button
               type="button"
               onClick={() => {
-                if (window.confirm(t.hangout.deleteReceiptConfirm)) {
+                if (window.confirm("ລຶບຮູບໃບບິນນີ້ບໍ່?")) {
                   void handleDeleteReceipt(previewReceipt.id);
                 }
               }}
               className="btn-press inline-flex min-h-[46px] w-full items-center justify-center gap-2 rounded-2xl bg-[var(--color-danger)] px-4 text-sm font-semibold text-white"
             >
               <Trash2 className="h-4 w-4" />
-              <span>{t.app.delete}</span>
+              <span>ລຶບ</span>
             </button>
           </div>
         </div>

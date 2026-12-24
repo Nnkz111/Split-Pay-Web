@@ -52,7 +52,7 @@ export function Toast({
           <button
             type="button"
             onClick={onClose}
-            aria-label="Dismiss"
+            aria-label="ປິດ"
             className="inline-flex h-8 w-8 items-center justify-center rounded-full hover:bg-white/15"
           >
             <X className="h-4 w-4" />

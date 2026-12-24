@@ -8,7 +8,7 @@ Built with **Next.js (App Router, TypeScript, Tailwind CSS)** and **Supabase (Po
 
 ## Features (v1)
 
-- **Lao default (`lo`) + English (`en`) switch** remembered on each phone (`src/i18n/lo.ts`, `src/i18n/en.ts`), rendered with `Noto Sans Lao`.
+- **Lao-only UI**, rendered with `Noto Sans Lao` — all Lao text is written directly inside each page and component so you can edit it straight in place.
 - **No login required**: Create a group once and get a secret link (`/g/[token]`, 192-bit random token) to pin in your group chat.
 - **5 mobile-first screens** (375 px phone first, large tap targets):
   1. **Create group** (`/`) — group name, friend names, secret link copy.
@@ -111,9 +111,8 @@ src/
       g/[token]/...                             # All group/hangout/item/receipt/payment routes
       cron/keepalive/route.ts                   # Daily Supabase keep-alive query
     robots.ts                                   # Disallow search indexing
-  components/                                   # Header, Toast, QrModal, QrUploadControl, ItemFormView, LanguageProvider
+  components/                                   # Header, Toast, QrModal, QrUploadControl, ItemFormView
   hooks/useAutoReload.ts                        # 5s visibility-aware polling
-  i18n/                                         # lo.ts (default), en.ts
   lib/
     calc.ts                                     # Pure split calculation engine
     calc.test.ts                                # Unit tests

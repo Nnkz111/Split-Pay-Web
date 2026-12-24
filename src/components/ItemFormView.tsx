@@ -3,7 +3,6 @@
 import { useCallback, useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { Check, RefreshCw, Trash2 } from "lucide-react";
-import { useLanguage } from "@/components/LanguageProvider";
 import { Header } from "@/components/ui/Header";
 import { NotFoundView } from "@/components/ui/NotFoundView";
 import { Toast } from "@/components/ui/Toast";
@@ -19,7 +18,6 @@ interface ItemFormViewProps {
 
 export function ItemFormView({ token, hangoutId, itemId }: ItemFormViewProps) {
   const router = useRouter();
-  const { t } = useLanguage();
   const isEditing = Boolean(itemId);
 
   const [detail, setDetail] = useState<HangoutDetailResponse | null>(null);
@@ -83,11 +81,11 @@ export function ItemFormView({ token, hangoutId, itemId }: ItemFormViewProps) {
         setSharerIds(attendees.map((m) => m.id));
       }
     } catch {
-      setError(t.app.genericError);
+      setError("ເກີດຂໍ້ຜິດພາດ. ກະລຸນາລອງໃໝ່.");
     } finally {
       setLoading(false);
     }
-  }, [token, hangoutId, itemId, t.app.genericError]);
+  }, [token, hangoutId, itemId]);
 
   useEffect(() => {
     void loadDetail();
@@ -99,11 +97,11 @@ export function ItemFormView({ token, hangoutId, itemId }: ItemFormViewProps) {
     return (
       <div className="flex min-h-dvh flex-col">
         <Header
-          title={isEditing ? t.itemForm.editTitle : t.itemForm.addTitle}
+          title={isEditing ? "ແກ້ໄຂລາຍການ" : "ເພີ່ມລາຍການ"}
           backHref={`/g/${token}/h/${hangoutId}`}
         />
         <div className="flex flex-1 items-center justify-center p-6 text-sm text-[var(--color-ink-muted)]">
-          {t.app.loading}
+          ກຳລັງໂຫຼດ...
         </div>
       </div>
     );
@@ -150,19 +148,19 @@ export function ItemFormView({ token, hangoutId, itemId }: ItemFormViewProps) {
 
     const trimmedName = name.trim();
     if (!trimmedName) {
-      setError(t.itemForm.validationName);
+      setError("ກະລຸນາປ້ອນຊື່ລາຍການ.");
       return;
     }
     if (!parsedPrice || parsedPrice <= 0) {
-      setError(t.itemForm.validationPrice);
+      setError("ກະລຸນາປ້ອນລາຄາເປັນກີບຫຼາຍກວ່າ 0.");
       return;
     }
     if (!paidBy) {
-      setError(t.itemForm.validationPayer);
+      setError("ກະລຸນາເລືອກຜູ້ຈ່າຍ.");
       return;
     }
     if (sharerIds.length === 0) {
-      setError(t.itemForm.validationSharers);
+      setError("ກະລຸນາເລືອກຜູ້ຫານຢ່າງໜ້ອຍ 1 ຄົນ.");
       return;
     }
 
@@ -186,7 +184,7 @@ export function ItemFormView({ token, hangoutId, itemId }: ItemFormViewProps) {
       });
 
       if (!res.ok) {
-        setError(t.itemForm.unsavedRetry);
+        setError("ບັນທຶກບໍ່ສຳເລັດ. ຂໍ້ມູນທີ່ພິມໄວ້ຍັງຢູ່ຄືເກົ່າ.");
         setSaveFailed(true);
         return;
       }
@@ -195,14 +193,14 @@ export function ItemFormView({ token, hangoutId, itemId }: ItemFormViewProps) {
         setName("");
         setPriceText("");
         setSharerIds(attendeeIds);
-        setToast({ message: t.itemForm.savedToast, tone: "success" });
+        setToast({ message: "ບັນທຶກລາຍການແລ້ວ", tone: "success" });
         return;
       }
 
       router.push(`/g/${token}/h/${hangoutId}`);
       router.refresh();
     } catch {
-      setError(t.itemForm.unsavedRetry);
+      setError("ບັນທຶກບໍ່ສຳເລັດ. ຂໍ້ມູນທີ່ພິມໄວ້ຍັງຢູ່ຄືເກົ່າ.");
       setSaveFailed(true);
     } finally {
       setSaving(false);
@@ -217,13 +215,13 @@ export function ItemFormView({ token, hangoutId, itemId }: ItemFormViewProps) {
         method: "DELETE",
       });
       if (!res.ok) {
-        setError(t.app.genericError);
+        setError("ເກີດຂໍ້ຜິດພາດ. ກະລຸນາລອງໃໝ່.");
         return;
       }
       router.push(`/g/${token}/h/${hangoutId}?deletedItemId=${itemId}`);
       router.refresh();
     } catch {
-      setError(t.app.genericError);
+      setError("ເກີດຂໍ້ຜິດພາດ. ກະລຸນາລອງໃໝ່.");
     } finally {
       setDeleting(false);
     }
@@ -232,7 +230,7 @@ export function ItemFormView({ token, hangoutId, itemId }: ItemFormViewProps) {
   return (
     <div className="flex min-h-dvh flex-col">
       <Header
-        title={isEditing ? t.itemForm.editTitle : t.itemForm.addTitle}
+        title={isEditing ? "ແກ້ໄຂລາຍການ" : "ເພີ່ມລາຍການ"}
         subtitle={detail.hangout.title}
         backHref={`/g/${token}/h/${hangoutId}`}
       />
@@ -251,14 +249,14 @@ export function ItemFormView({ token, hangoutId, itemId }: ItemFormViewProps) {
               htmlFor="item-name"
               className="block text-sm font-semibold text-[var(--color-ink)]"
             >
-              {t.itemForm.nameLabel}
+              ຊື່ລາຍການ
             </label>
             <input
               id="item-name"
               type="text"
               value={name}
               onChange={(e) => setName(e.target.value)}
-              placeholder={t.itemForm.namePlaceholder}
+              placeholder="ເຊັ່ນ: ພິຊຊ່າ, ເປັບຊີ, ນ້ຳກ້ອນ"
               maxLength={120}
               autoFocus={!isEditing}
               className="min-h-[50px] w-full rounded-2xl border border-[var(--color-border)] bg-[var(--color-bg)] px-4 text-base outline-none focus:border-[var(--color-brand)] focus:bg-white focus:ring-2 focus:ring-[var(--color-brand)]/20"
@@ -271,7 +269,7 @@ export function ItemFormView({ token, hangoutId, itemId }: ItemFormViewProps) {
               htmlFor="item-price"
               className="block text-sm font-semibold text-[var(--color-ink)]"
             >
-              {t.itemForm.priceLabel}
+              ລາຄາ (ກີບ)
             </label>
             <div className="relative">
               <input
@@ -281,22 +279,20 @@ export function ItemFormView({ token, hangoutId, itemId }: ItemFormViewProps) {
                 pattern="[0-9,]*"
                 value={priceText}
                 onChange={(e) => handlePriceChange(e.target.value)}
-                placeholder={t.itemForm.pricePlaceholder}
+                placeholder="0"
                 className="tabular-nums min-h-[56px] w-full rounded-2xl border border-[var(--color-border)] bg-[var(--color-bg)] px-4 pr-12 text-2xl font-bold outline-none focus:border-[var(--color-brand)] focus:bg-white focus:ring-2 focus:ring-[var(--color-brand)]/20"
               />
               <span className="pointer-events-none absolute right-4 top-1/2 -translate-y-1/2 text-xl font-bold text-[var(--color-ink-muted)]">
                 ₭
               </span>
             </div>
-            <p className="text-xs text-[var(--color-ink-muted)]">
-              {t.itemForm.priceHint}
-            </p>
+            
           </div>
 
           {/* Paid by */}
           <div className="space-y-2">
             <label className="block text-sm font-semibold text-[var(--color-ink)]">
-              {t.itemForm.paidByLabel}
+              ຈ່າຍໂດຍ
             </label>
             <div className="flex flex-wrap gap-2">
               {candidateMembers.map((m) => {
@@ -324,7 +320,7 @@ export function ItemFormView({ token, hangoutId, itemId }: ItemFormViewProps) {
           <div className="space-y-2">
             <div className="flex items-center justify-between gap-2">
               <label className="text-sm font-semibold text-[var(--color-ink)]">
-                {t.itemForm.sharedByLabel}
+                ຫານໂດຍ
               </label>
               <div className="flex gap-3">
                 <button
@@ -332,14 +328,14 @@ export function ItemFormView({ token, hangoutId, itemId }: ItemFormViewProps) {
                   onClick={() => setSharerIds(attendeeIds)}
                   className="text-xs font-semibold text-[var(--color-brand)]"
                 >
-                  {t.itemForm.selectAll}
+                  ທັງໝົດ
                 </button>
                 <button
                   type="button"
                   onClick={() => setSharerIds([])}
                   className="text-xs font-semibold text-[var(--color-ink-muted)]"
                 >
-                  {t.itemForm.selectNone}
+                  ບໍ່ເລືອກ
                 </button>
               </div>
             </div>
@@ -369,11 +365,11 @@ export function ItemFormView({ token, hangoutId, itemId }: ItemFormViewProps) {
               <div className="rounded-xl bg-[var(--color-brand-soft)] px-3.5 py-2 text-xs font-semibold text-[var(--color-brand-dark)]">
                 {sharerIds.length === 1 ? (
                   <span>
-                    {t.itemForm.soloItemNote} ({formatKip(perPersonPreview)})
+                    ລາຍການນີ້ຫານຄົນດຽວ. ({formatKip(perPersonPreview)})
                   </span>
                 ) : (
                   <span className="tabular-nums">
-                    {t.itemForm.eachPreview}: ~{formatKip(perPersonPreview)} (×
+                    ຕົກຄົນລະ: ~{formatKip(perPersonPreview)} (×
                     {sharerIds.length})
                   </span>
                 )}
@@ -394,7 +390,7 @@ export function ItemFormView({ token, hangoutId, itemId }: ItemFormViewProps) {
                   className="inline-flex min-h-[34px] items-center gap-1 rounded-xl bg-white px-3 text-xs font-bold text-[var(--color-danger)]"
                 >
                   <RefreshCw className="h-3.5 w-3.5" />
-                  <span>{t.app.retry}</span>
+                  <span>ລອງໃໝ່</span>
                 </button>
               )}
             </div>
@@ -406,7 +402,7 @@ export function ItemFormView({ token, hangoutId, itemId }: ItemFormViewProps) {
               disabled={saving || deleting}
               className="btn-press min-h-[52px] w-full rounded-2xl bg-[var(--color-brand)] px-6 text-base font-bold text-white shadow-sm hover:bg-[var(--color-brand-dark)] disabled:opacity-60"
             >
-              {saving ? t.app.saving : t.itemForm.saveBtn}
+              {saving ? "ກຳລັງບັນທຶກ..." : "ບັນທຶກ"}
             </button>
 
             {!isEditing && (
@@ -416,7 +412,7 @@ export function ItemFormView({ token, hangoutId, itemId }: ItemFormViewProps) {
                 onClick={() => void submitForm(true)}
                 className="btn-press min-h-[48px] w-full rounded-2xl border border-[var(--color-brand)] bg-white px-6 text-sm font-bold text-[var(--color-brand-dark)] hover:bg-[var(--color-brand-soft)]/50 disabled:opacity-60"
               >
-                {t.itemForm.saveAndAddBtn}
+                ບັນທຶກ ແລະ ເພີ່ມຕໍ່
               </button>
             )}
 
@@ -428,7 +424,7 @@ export function ItemFormView({ token, hangoutId, itemId }: ItemFormViewProps) {
                 className="btn-press inline-flex min-h-[48px] w-full items-center justify-center gap-2 rounded-2xl border border-[var(--color-danger)]/30 bg-[var(--color-danger-soft)] px-6 text-sm font-bold text-[var(--color-danger)] disabled:opacity-60"
               >
                 <Trash2 className="h-4 w-4" />
-                <span>{t.itemForm.deleteBtn}</span>
+                <span>ລຶບລາຍການ</span>
               </button>
             )}
           </div>

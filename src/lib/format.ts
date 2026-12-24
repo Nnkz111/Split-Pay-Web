@@ -1,5 +1,11 @@
-export function formatKip(amount: number, includeSign = false): string {
+export function roundKipToThousand(amount: number): number {
   const safe = Math.trunc(amount);
+  const rounded = Math.trunc(safe / 1000) * 1000;
+  return rounded === 0 ? 0 : rounded;
+}
+
+export function formatKip(amount: number, includeSign = false): string {
+  const safe = roundKipToThousand(amount);
   const absFormatted = Math.abs(safe)
     .toString()
     .replace(/\B(?=(\d{3})+(?!\d))/g, ",");
@@ -24,7 +30,7 @@ export function parseKipInput(raw: string): number | null {
   return num;
 }
 
-export function formatDateShort(dateStr: string, locale: "lo" | "en"): string {
+export function formatDateShort(dateStr: string): string {
   try {
     const parts = dateStr.split("-");
     const d =
@@ -32,7 +38,7 @@ export function formatDateShort(dateStr: string, locale: "lo" | "en"): string {
         ? new Date(Number(parts[0]), Number(parts[1]) - 1, Number(parts[2]))
         : new Date(dateStr);
     if (Number.isNaN(d.getTime())) return dateStr;
-    return new Intl.DateTimeFormat(locale === "lo" ? "lo-LA" : "en-US", {
+    return new Intl.DateTimeFormat("lo-LA", {
       day: "numeric",
       month: "short",
       year: "numeric",
@@ -42,11 +48,11 @@ export function formatDateShort(dateStr: string, locale: "lo" | "en"): string {
   }
 }
 
-export function formatDateTime(iso: string, locale: "lo" | "en"): string {
+export function formatDateTime(iso: string): string {
   try {
     const d = new Date(iso);
     if (Number.isNaN(d.getTime())) return iso;
-    return new Intl.DateTimeFormat(locale === "lo" ? "lo-LA" : "en-US", {
+    return new Intl.DateTimeFormat("lo-LA", {
       day: "numeric",
       month: "short",
       year: "numeric",

@@ -15,13 +15,17 @@ import {
   Undo2,
   WifiOff,
 } from "lucide-react";
-import { useLanguage } from "@/components/LanguageProvider";
 import { Header } from "@/components/ui/Header";
 import { NotFoundView } from "@/components/ui/NotFoundView";
 import { QrModal } from "@/components/ui/QrModal";
 import { Toast } from "@/components/ui/Toast";
 import { useAutoReload } from "@/hooks/useAutoReload";
-import { formatDateShort, formatDateTime, formatKip } from "@/lib/format";
+import {
+  formatDateShort,
+  formatDateTime,
+  formatKip,
+  roundKipToThousand,
+} from "@/lib/format";
 import { copyTextToClipboard } from "@/lib/preferences";
 import type { HangoutDetailResponse, MemberView } from "@/lib/types";
 
@@ -31,7 +35,6 @@ export default function SummaryPage({
   params: Promise<{ token: string; hangoutId: string }>;
 }) {
   const { token, hangoutId } = use(params);
-  const { locale, t } = useLanguage();
 
   const [data, setData] = useState<HangoutDetailResponse | null>(null);
   const [notFound, setNotFound] = useState(false);
@@ -86,11 +89,11 @@ export default function SummaryPage({
     return (
       <div className="flex min-h-dvh flex-col">
         <Header
-          title={t.summary.title}
+          title="ສະຫຼຸບຍອດ"
           backHref={`/g/${token}/h/${hangoutId}`}
         />
         <div className="flex flex-1 items-center justify-center p-6 text-sm text-[var(--color-ink-muted)]">
-          {t.app.loading}
+          ກຳລັງໂຫຼດ...
         </div>
       </div>
     );
@@ -100,12 +103,12 @@ export default function SummaryPage({
     return (
       <div className="flex min-h-dvh flex-col">
         <Header
-          title={t.summary.title}
+          title="ສະຫຼຸບຍອດ"
           backHref={`/g/${token}/h/${hangoutId}`}
         />
         <div className="flex flex-1 flex-col items-center justify-center gap-4 p-6 text-center">
           <p className="text-sm text-[var(--color-ink-muted)]">
-            {t.app.syncError}
+            ບໍ່ສາມາດໂຫຼດຂໍ້ມູນໃໝ່ໄດ້
           </p>
           <button
             type="button"
@@ -116,7 +119,7 @@ export default function SummaryPage({
             className="btn-press inline-flex min-h-[46px] items-center gap-2 rounded-2xl bg-[var(--color-brand)] px-5 text-sm font-semibold text-white"
           >
             <RefreshCw className="h-4 w-4" />
-            <span>{t.app.retry}</span>
+            <span>ລອງໃໝ່</span>
           </button>
         </div>
       </div>
@@ -125,9 +128,6 @@ export default function SummaryPage({
 
   const memberMap = new Map(data.members.map((m) => [m.id, m]));
   const { calculation, payments, hangout } = data;
-  const hasAnyRounding = calculation.transfers.some(
-    (tr) => tr.roundingDiffKip > 0,
-  );
   const isSettled = hangout.status === "settled";
 
   const handleMarkPaid = async (
@@ -154,17 +154,17 @@ export default function SummaryPage({
       );
       if (res.status === 409) {
         await loadData();
-        setToast({ message: t.app.syncError, tone: "error" });
+        setToast({ message: "ບໍ່ສາມາດໂຫຼດຂໍ້ມູນໃໝ່ໄດ້", tone: "error" });
         return;
       }
       if (!res.ok) {
-        setToast({ message: t.app.genericError, tone: "error" });
+        setToast({ message: "ເກີດຂໍ້ຜິດພາດ. ກະລຸນາລອງໃໝ່.", tone: "error" });
         return;
       }
       await loadData();
-      setToast({ message: t.summary.paidBadge, tone: "success" });
+      setToast({ message: "ຈ່າຍແລ້ວ", tone: "success" });
     } catch {
-      setToast({ message: t.app.genericError, tone: "error" });
+      setToast({ message: "ເກີດຂໍ້ຜິດພາດ. ກະລຸນາລອງໃໝ່.", tone: "error" });
     } finally {
       setBusyKey(null);
     }
@@ -177,12 +177,12 @@ export default function SummaryPage({
         method: "DELETE",
       });
       if (!res.ok) {
-        setToast({ message: t.app.genericError, tone: "error" });
+        setToast({ message: "ເກີດຂໍ້ຜິດພາດ. ກະລຸນາລອງໃໝ່.", tone: "error" });
         return;
       }
       await loadData();
     } catch {
-      setToast({ message: t.app.genericError, tone: "error" });
+      setToast({ message: "ເກີດຂໍ້ຜິດພາດ. ກະລຸນາລອງໃໝ່.", tone: "error" });
     } finally {
       setBusyKey(null);
     }
@@ -197,12 +197,12 @@ export default function SummaryPage({
         body: JSON.stringify({ status: nextStatus }),
       });
       if (!res.ok) {
-        setToast({ message: t.app.genericError, tone: "error" });
+        setToast({ message: "ເກີດຂໍ້ຜິດພາດ. ກະລຸນາລອງໃໝ່.", tone: "error" });
         return;
       }
       await loadData();
     } catch {
-      setToast({ message: t.app.genericError, tone: "error" });
+      setToast({ message: "ເກີດຂໍ້ຜິດພາດ. ກະລຸນາລອງໃໝ່.", tone: "error" });
     } finally {
       setBusyKey(null);
     }
@@ -211,32 +211,27 @@ export default function SummaryPage({
   const handleCopySummary = async () => {
     const lines: string[] = [];
     lines.push(
-      `${t.summary.copyHeader}: ${hangout.title} (${formatDateShort(
+      `ສະຫຼຸບຍອດ: ${hangout.title} (${formatDateShort(
         hangout.date,
-        locale,
       )})`,
     );
-    lines.push(`${t.summary.copyTotal}: ${formatKip(calculation.totalKip)}`);
+    lines.push(`ລວມທັງໝົດ: ${formatKip(calculation.totalKip)}`);
     lines.push("");
 
     if (calculation.transfers.length > 0) {
-      lines.push(t.summary.copyTransfers);
+      lines.push("ໃຜຕ້ອງໂອນໃຫ້ໃຜ:");
       for (const tr of calculation.transfers) {
         const from = memberMap.get(tr.fromMemberId)?.name ?? "?";
         const to = memberMap.get(tr.toMemberId)?.name ?? "?";
-        const roundNote =
-          tr.roundingDiffKip > 0
-            ? ` (${t.summary.copyRounded} ${formatKip(tr.clearedKip)})`
-            : "";
-        lines.push(`• ${from} ${t.summary.pays} ${to}: ${formatKip(tr.amountKip)}${roundNote}`);
+        lines.push(`• ${from} ໂອນໃຫ້ ${to}: ${formatKip(tr.amountKip)}`);
       }
     } else {
-      lines.push(t.summary.copyAllSettled);
+      lines.push("ຈ່າຍຄົບທຸກຍອດແລ້ວ!");
     }
 
     if (payments.length > 0) {
       lines.push("");
-      lines.push(t.summary.copyPaid);
+      lines.push("ໂອນແລ້ວ:");
       for (const p of payments) {
         const from = memberMap.get(p.from_member)?.name ?? "?";
         const to = memberMap.get(p.to_member)?.name ?? "?";
@@ -245,17 +240,17 @@ export default function SummaryPage({
     }
 
     lines.push("");
-    lines.push(t.summary.copyBalances);
+    lines.push("ຍອດແຕ່ລະຄົນ:");
     for (const b of calculation.balances) {
       const name = memberMap.get(b.memberId)?.name ?? "?";
       lines.push(
-        `• ${name}: ${t.summary.copyPaidTag} ${formatKip(b.paidKip)}, ${t.summary.copyShareTag} ${formatKip(b.shareKip)} → ${formatKip(b.balanceKip, true)}`,
+        `• ${name}: ຈ່າຍ ${formatKip(b.paidKip)}, ຫານ ${formatKip(b.shareKip)} → ${formatKip(b.balanceKip, true)}`,
       );
     }
 
     const ok = await copyTextToClipboard(lines.join("\n"));
     setToast({
-      message: ok ? t.summary.copiedSummary : t.app.copyFailed,
+      message: ok ? "ຄັດລອກຂໍ້ຄວາມສະຫຼຸບແລ້ວ" : "ບໍ່ສາມາດຄັດລອກອັດຕະໂນມັດໄດ້. ກະລຸນາເລືອກແລ້ວຄັດລອກເອງ.",
       tone: ok ? "success" : "error",
     });
   };
@@ -267,10 +262,10 @@ export default function SummaryPage({
   return (
     <div className="flex min-h-dvh flex-col pb-24">
       <Header
-        title={t.summary.title}
-        subtitle={`${hangout.title} · ${formatDateShort(hangout.date, locale)}`}
+        title="ສະຫຼຸບຍອດ"
+        subtitle={`${hangout.title} · ${formatDateShort(hangout.date)}`}
         backHref={`/g/${token}/h/${hangoutId}`}
-        backLabel={t.summary.backToHangout}
+        backLabel="ລາຍການ"
       />
 
       <main className="flex-1 space-y-4 px-4 py-4">
@@ -278,14 +273,14 @@ export default function SummaryPage({
           <div className="flex items-center justify-between gap-2 rounded-2xl bg-[#FFF7ED] px-3.5 py-2.5 text-xs font-medium text-[#9A3412]">
             <span className="flex items-center gap-1.5">
               <WifiOff className="h-4 w-4 shrink-0" />
-              {isOffline ? t.app.offline : t.app.syncError}
+              {isOffline ? "ອອຟໄລ — ສະແດງຂໍ້ມູນຫຼ້າສຸດ" : "ບໍ່ສາມາດໂຫຼດຂໍ້ມູນໃໝ່ໄດ້"}
             </span>
             <button
               type="button"
               onClick={() => void triggerReload()}
               className="rounded-lg bg-white px-2.5 py-1 font-semibold ring-1 ring-[#FDBA74]"
             >
-              {t.app.retry}
+              ລອງໃໝ່
             </button>
           </div>
         )}
@@ -294,7 +289,7 @@ export default function SummaryPage({
         <section className="flex items-center justify-between gap-3 rounded-3xl border border-[var(--color-border)] bg-white p-4 shadow-xs">
           <div>
             <p className="text-xs font-medium text-[var(--color-ink-muted)]">
-              {t.summary.totalSpent}
+              ລວມຄ່າໃຊ້ຈ່າຍ
             </p>
             <p className="tabular-nums text-2xl font-bold text-[var(--color-ink)]">
               {formatKip(calculation.totalKip)}
@@ -311,17 +306,17 @@ export default function SummaryPage({
               <CheckCircle2 className="h-4 w-4" />
             )}
             {isSettled || calculation.allSettled
-              ? t.summary.statusSettled
-              : t.summary.statusOpen}
+              ? "ປິດບິນຄົບແລ້ວ"
+              : "ກຳລັງເປີດ"}
           </span>
         </section>
 
         {/* Settled celebration */}
         {calculation.allSettled && payments.length > 0 && (
           <section className="rounded-2xl border border-[var(--color-positive)]/25 bg-[var(--color-positive-soft)] p-4 text-[var(--color-positive)]">
-            <p className="font-bold">{t.summary.settledBannerTitle}</p>
+            <p className="font-bold">ຈ່າຍຄົບທຸກຍອດແລ້ວ!</p>
             <p className="mt-0.5 text-xs opacity-90">
-              {t.summary.settledBannerBody}
+              ທຸກລາຍການໂອນຖືກໝາຍວ່າຈ່າຍແລ້ວ. ສາມາດເປີດນັດຄືນໄດ້ຖ້າມີລາຍການທີ່ລືມ.
             </p>
           </section>
         )}
@@ -329,12 +324,12 @@ export default function SummaryPage({
         {/* Who pays whom */}
         <section className="space-y-3">
           <h2 className="text-sm font-bold text-[var(--color-ink)]">
-            {t.summary.whoPaysWhom}
+            ໃຜຕ້ອງໂອນໃຫ້ໃຜ
           </h2>
 
           {calculation.transfers.length === 0 ? (
             <div className="rounded-3xl border border-dashed border-[var(--color-border)] bg-white/80 p-5 text-center text-sm text-[var(--color-ink-muted)]">
-              {t.summary.noTransfersNeeded}
+              ບໍ່ມີຍອດຄ້າງໂອນ — ທຸກຄົນສົມດຸນກັນແລ້ວ.
             </div>
           ) : (
             <div className="space-y-3">
@@ -359,11 +354,7 @@ export default function SummaryPage({
                         <p className="tabular-nums text-2xl font-bold text-[var(--color-brand-dark)]">
                           {formatKip(tr.amountKip)}
                         </p>
-                        {tr.roundingDiffKip > 0 && (
-                          <p className="tabular-nums text-xs text-[var(--color-ink-muted)]">
-                            {t.summary.roundedFrom} {formatKip(tr.clearedKip)}
-                          </p>
-                        )}
+                       
                       </div>
 
                       {to?.qr_url ? (
@@ -382,7 +373,7 @@ export default function SummaryPage({
                         <div className="flex h-20 w-20 shrink-0 flex-col items-center justify-center rounded-2xl border border-dashed border-[var(--color-border)] bg-[var(--color-bg)] px-1 text-center text-[10px] text-[var(--color-ink-muted)]">
                           <QrCode className="mb-1 h-5 w-5 opacity-45" />
                           <span className="leading-tight">
-                            {t.summary.noQrUploaded}
+                            ຍັງບໍ່ໄດ້ອັບໂຫຼດ QR
                           </span>
                         </div>
                       )}
@@ -393,11 +384,11 @@ export default function SummaryPage({
                         <div className="flex items-start gap-2">
                           <ShieldAlert className="mt-0.5 h-3.5 w-3.5 shrink-0" />
                           <div>
-                            <p>{t.summary.qrSafetyBanner}</p>
+                            <p>ກວດຊື່ຜູ້ຮັບໃນແອັບທະນາຄານຂອງທ່ານກ່ອນກົດຢືນຢັນການໂອນ.</p>
                             {to.qr_updated_at && (
                               <p className="mt-0.5 opacity-80">
-                                {t.summary.qrUpdatedAt}:{" "}
-                                {formatDateTime(to.qr_updated_at, locale)}
+                                ອັບເດດ:{" "}
+                                {formatDateTime(to.qr_updated_at)}
                               </p>
                             )}
                           </div>
@@ -413,7 +404,7 @@ export default function SummaryPage({
                           className="btn-press inline-flex min-h-[46px] flex-1 items-center justify-center gap-1.5 rounded-2xl border border-[var(--color-border)] bg-[var(--color-bg)] px-3 text-sm font-semibold text-[var(--color-ink)]"
                         >
                           <QrCode className="h-4 w-4 text-[var(--color-brand)]" />
-                          <span>{t.summary.showQr}</span>
+                          <span>ເບິ່ງ QR</span>
                         </button>
                       )}
                       <button
@@ -432,8 +423,8 @@ export default function SummaryPage({
                         <Check className="h-4 w-4" />
                         <span>
                           {isBusy
-                            ? t.summary.markingPaid
-                            : t.summary.markPaidBtn}
+                            ? "ກຳລັງບັນທຶກ..."
+                            : "ໝາຍວ່າຈ່າຍແລ້ວ"}
                         </span>
                       </button>
                     </div>
@@ -441,11 +432,7 @@ export default function SummaryPage({
                 );
               })}
 
-              {hasAnyRounding && (
-                <p className="rounded-2xl bg-[var(--color-surface-muted)] px-3.5 py-2.5 text-xs leading-relaxed text-[var(--color-ink-muted)]">
-                  {t.summary.roundingNote}
-                </p>
-              )}
+            
             </div>
           )}
         </section>
@@ -454,7 +441,7 @@ export default function SummaryPage({
         {payments.length > 0 && (
           <section className="space-y-2.5 rounded-3xl border border-[var(--color-border)] bg-white p-4 shadow-xs">
             <h2 className="text-sm font-bold text-[var(--color-ink)]">
-              {t.summary.paidTransfersTitle}
+              ລາຍການທີ່ໂອນແລ້ວ
             </h2>
             <div className="divide-y divide-[var(--color-border)]">
               {payments.map((p) => {
@@ -476,9 +463,6 @@ export default function SummaryPage({
                       </div>
                       <p className="tabular-nums mt-0.5 text-xs text-[var(--color-ink-muted)]">
                         {formatKip(p.amount_kip)}
-                        {p.cleared_kip !== p.amount_kip
-                          ? ` (${t.summary.clearedLabel} ${formatKip(p.cleared_kip)})`
-                          : ""}
                       </p>
                     </div>
                     <button
@@ -488,7 +472,7 @@ export default function SummaryPage({
                       className="btn-press inline-flex min-h-[38px] shrink-0 items-center gap-1 rounded-xl border border-[var(--color-border)] bg-[var(--color-bg)] px-3 text-xs font-semibold text-[var(--color-ink)] disabled:opacity-50"
                     >
                       <Undo2 className="h-3.5 w-3.5" />
-                      <span>{t.summary.undoBtn}</span>
+                      <span>ກູ້ຄືນ</span>
                     </button>
                   </div>
                 );
@@ -500,23 +484,24 @@ export default function SummaryPage({
         {/* Balances table */}
         <section className="space-y-2.5 rounded-3xl border border-[var(--color-border)] bg-white p-4 shadow-xs">
           <h2 className="text-sm font-bold text-[var(--color-ink)]">
-            {t.summary.balancesTitle}
+            ຍອດສະຫຼຸບແຕ່ລະຄົນ
           </h2>
           <div className="overflow-x-auto">
             <table className="w-full text-sm">
               <thead>
                 <tr className="border-b border-[var(--color-border)] text-left text-[11px] font-semibold text-[var(--color-ink-muted)]">
-                  <th className="pb-2 pr-2">{t.summary.colName}</th>
-                  <th className="pb-2 px-1 text-right">{t.summary.colPaid}</th>
-                  <th className="pb-2 px-1 text-right">{t.summary.colShare}</th>
-                  <th className="pb-2 pl-2 text-right">{t.summary.colBalance}</th>
+                  <th className="pb-2 pr-2">ຊື່</th>
+                  <th className="pb-2 px-1 text-right">ຈ່າຍໄປ</th>
+                  <th className="pb-2 px-1 text-right">ສ່ວນແບ່ງ</th>
+                  <th className="pb-2 pl-2 text-right">ສ່ວນຕ່າງ</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-[var(--color-border)]/70">
                 {calculation.balances.map((b) => {
                   const name = memberMap.get(b.memberId)?.name ?? "?";
-                  const isPos = b.balanceKip > 0;
-                  const isNeg = b.balanceKip < 0;
+                  const roundedBalance = roundKipToThousand(b.balanceKip);
+                  const isPos = roundedBalance > 0;
+                  const isNeg = roundedBalance < 0;
                   return (
                     <tr key={b.memberId}>
                       <td className="py-2.5 pr-2 font-semibold text-[var(--color-ink)]">
@@ -550,7 +535,7 @@ export default function SummaryPage({
         {/* Item breakdown per person */}
         <section className="space-y-2.5 rounded-3xl border border-[var(--color-border)] bg-white p-4 shadow-xs">
           <h2 className="text-sm font-bold text-[var(--color-ink)]">
-            {t.summary.breakdownTitle}
+            ລາຍລະອຽດລາຍການຕໍ່ຄົນ
           </h2>
           <div className="divide-y divide-[var(--color-border)]">
             {calculation.balances.map((b) => {
@@ -581,7 +566,7 @@ export default function SummaryPage({
                     <div className="mt-1 space-y-1.5 rounded-2xl bg-[var(--color-bg)] p-3 text-xs">
                       {b.items.length === 0 ? (
                         <p className="text-[var(--color-ink-muted)]">
-                          {t.summary.breakdownEmpty}
+                          ບໍ່ມີລາຍການທີ່ຫານ.
                         </p>
                       ) : (
                         b.items.map((it) => (
@@ -594,7 +579,7 @@ export default function SummaryPage({
                                 {it.itemName}
                               </span>
                               <span className="ml-1.5 text-[var(--color-ink-muted)]">
-                                (1/{it.sharerCount} {t.summary.splitOf}{" "}
+                                (1/{it.sharerCount} ຈາກ{" "}
                                 {formatKip(it.priceKip)})
                               </span>
                             </div>
@@ -622,7 +607,7 @@ export default function SummaryPage({
               className="btn-press inline-flex min-h-[44px] items-center gap-2 rounded-full border border-[var(--color-border)] bg-white px-5 text-sm font-semibold text-[var(--color-ink)] disabled:opacity-50"
             >
               <RotateCcw className="h-4 w-4" />
-              <span>{t.summary.reopenBtn}</span>
+              <span>ເປີດນັດຄືນ</span>
             </button>
           ) : (
             calculation.allSettled &&
@@ -634,7 +619,7 @@ export default function SummaryPage({
                 className="btn-press inline-flex min-h-[44px] items-center gap-2 rounded-full bg-[var(--color-positive)] px-5 text-sm font-semibold text-white disabled:opacity-50"
               >
                 <CheckCircle2 className="h-4 w-4" />
-                <span>{t.summary.closeBtn}</span>
+                <span>ໝາຍວ່າປິດບິນແລ້ວ</span>
               </button>
             )
           )}
@@ -649,7 +634,7 @@ export default function SummaryPage({
           className="btn-press flex min-h-[50px] w-full items-center justify-center gap-2 rounded-2xl bg-[var(--color-ink)] px-6 text-sm font-bold text-white shadow-sm hover:opacity-95"
         >
           <Copy className="h-4 w-4" />
-          <span>{t.summary.copySummaryBtn}</span>
+          <span>ຄັດລອກສະຫຼຸບໃສ່ແຊັດ</span>
         </button>
       </div>
 

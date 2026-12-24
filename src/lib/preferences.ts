@@ -1,31 +1,9 @@
-import type { Locale } from "./types";
-
-const LOCALE_KEY = "splitpay:locale";
 const RECENT_GROUPS_KEY = "splitpay:recent_groups";
 
 export interface RecentGroupItem {
   token: string;
   name: string;
   visitedAt: string;
-}
-
-export function getSavedLocale(): Locale {
-  if (typeof window === "undefined") return "lo";
-  try {
-    const val = window.localStorage.getItem(LOCALE_KEY);
-    return val === "en" ? "en" : "lo";
-  } catch {
-    return "lo";
-  }
-}
-
-export function saveLocale(locale: Locale) {
-  if (typeof window === "undefined") return;
-  try {
-    window.localStorage.setItem(LOCALE_KEY, locale);
-  } catch {
-    // ignore storage errors
-  }
 }
 
 export function getMyMemberId(groupId: string): string | null {

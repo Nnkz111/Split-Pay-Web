@@ -12,7 +12,6 @@ import {
   Trash2,
   Users,
 } from "lucide-react";
-import { useLanguage } from "@/components/LanguageProvider";
 import { Header } from "@/components/ui/Header";
 import { Toast } from "@/components/ui/Toast";
 import {
@@ -23,7 +22,6 @@ import {
 } from "@/lib/preferences";
 
 export default function CreateGroupPage() {
-  const { t } = useLanguage();
   const [groupName, setGroupName] = useState("");
   const [members, setMembers] = useState<string[]>(["", "", ""]);
   const [submitting, setSubmitting] = useState(false);
@@ -65,11 +63,11 @@ export default function CreateGroupPage() {
     const cleanedMembers = members.map((m) => m.trim()).filter(Boolean);
 
     if (!trimmedName) {
-      setError(t.createGroup.validationGroupName);
+      setError("ກະລຸນາປ້ອນຊື່ກຸ່ມ.");
       return;
     }
     if (cleanedMembers.length === 0) {
-      setError(t.createGroup.validationMembers);
+      setError("ກະລຸນາເພີ່ມຊື່ໝູ່ຢ່າງໜ້ອຍ 1 ຄົນ (ແນະນຳ 2 ຄົນຂຶ້ນໄປ).");
       return;
     }
 
@@ -82,7 +80,7 @@ export default function CreateGroupPage() {
       });
 
       if (!res.ok) {
-        setError(t.app.genericError);
+        setError("ເກີດຂໍ້ຜິດພາດ. ກະລຸນາລອງໃໝ່.");
         return;
       }
 
@@ -97,7 +95,7 @@ export default function CreateGroupPage() {
         localMode: Boolean(data.localMode),
       });
     } catch {
-      setError(t.app.genericError);
+      setError("ເກີດຂໍ້ຜິດພາດ. ກະລຸນາລອງໃໝ່.");
     } finally {
       setSubmitting(false);
     }
@@ -108,16 +106,16 @@ export default function CreateGroupPage() {
     const ok = await copyTextToClipboard(createdLink.url);
     if (ok) {
       setCopied(true);
-      setToast({ message: t.app.copied, tone: "success" });
+      setToast({ message: "ຄັດລອກແລ້ວ", tone: "success" });
       window.setTimeout(() => setCopied(false), 2000);
     } else {
-      setToast({ message: t.app.copyFailed, tone: "error" });
+      setToast({ message: "ບໍ່ສາມາດຄັດລອກອັດຕະໂນມັດໄດ້. ກະລຸນາເລືອກແລ້ວຄັດລອກເອງ.", tone: "error" });
     }
   };
 
   return (
     <div className="flex min-h-dvh flex-col">
-      <Header title={t.app.name} subtitle={t.app.tagline} />
+      <Header title="ອະໄຣເອ່ຍ" subtitle="ບັນທຶກວ່າໃຜຊື້ຫຍັງ ແລະ ຄິດໄລ່ວ່າໃຜຕ້ອງຈ່າຍໃຫ້ໃຜ." />
 
       <main className="safe-bottom flex-1 space-y-5 px-4 py-5">
         {createdLink ? (
@@ -127,16 +125,16 @@ export default function CreateGroupPage() {
             </div>
             <div>
               <h2 className="text-xl font-bold text-[var(--color-ink)]">
-                {t.createGroup.successTitle}
+                ສ້າງກຸ່ມສຳເລັດແລ້ວ
               </h2>
               <p className="mt-1 text-sm text-[var(--color-ink-muted)]">
-                {t.createGroup.successSubtitle}
+                ປັກໝຸດລິ້ງລັບນີ້ໄວ້ໃນກຸ່ມແຊັດ. ທຸກຄົນທີ່ມີລິ້ງສາມາດເບິ່ງ ແລະ ແກ້ໄຂໄດ້.
               </p>
             </div>
 
             <div className="rounded-2xl border border-[var(--color-border)] bg-[var(--color-bg)] p-3">
               <p className="mb-1 text-xs font-semibold text-[var(--color-ink-muted)]">
-                {t.createGroup.shareLinkLabel}
+                ລິ້ງຂອງກຸ່ມ
               </p>
               <p className="break-all font-mono text-xs text-[var(--color-ink)]">
                 {createdLink.url}
@@ -154,21 +152,21 @@ export default function CreateGroupPage() {
                 ) : (
                   <Copy className="h-5 w-5" />
                 )}
-                <span>{copied ? t.app.copied : t.createGroup.copyLinkBtn}</span>
+                <span>{copied ? "ຄັດລອກແລ້ວ" : "ຄັດລອກລິ້ງ"}</span>
               </button>
 
               <Link
                 href={`/g/${createdLink.token}`}
                 className="btn-press inline-flex min-h-[50px] w-full items-center justify-center gap-2 rounded-2xl border border-[var(--color-border)] bg-white px-5 text-base font-semibold text-[var(--color-ink)] hover:bg-[var(--color-surface-muted)]"
               >
-                <span>{t.createGroup.openGroupBtn}</span>
+                <span>ເປີດກຸ່ມ</span>
                 <ArrowRight className="h-5 w-5" />
               </Link>
             </div>
 
             {createdLink.localMode && (
               <p className="rounded-xl bg-[#FFF7ED] px-3 py-2 text-xs text-[#9A3412]">
-                {t.app.devStoreNotice}
+                ໂໝດທົດລອງໃນເຄື່ອງ: ຂໍ້ມູນຖືກເກັບໄວ້ໃນເຄື່ອງນີ້ຈົນກວ່າຈະຕັ້ງຄ່າ Supabase.
               </p>
             )}
           </section>
@@ -183,10 +181,10 @@ export default function CreateGroupPage() {
               </div>
               <div>
                 <h2 className="text-xl font-bold leading-snug text-[var(--color-ink)]">
-                  {t.createGroup.title}
+                  ສ້າງກຸ່ມໝູ່ຂອງທ່ານ
                 </h2>
                 <p className="mt-1 text-sm text-[var(--color-ink-muted)]">
-                  {t.createGroup.subtitle}
+                  ບໍ່ຕ້ອງລັອກອິນ. ຮັບລິ້ງເພື່ອປັກໝຸດໄວ້ໃນກຸ່ມແຊັດ.
                 </p>
               </div>
             </div>
@@ -196,14 +194,14 @@ export default function CreateGroupPage() {
                 htmlFor="group-name"
                 className="block text-sm font-semibold text-[var(--color-ink)]"
               >
-                {t.createGroup.groupNameLabel}
+                ຊື່ກຸ່ມ
               </label>
               <input
                 id="group-name"
                 type="text"
                 value={groupName}
                 onChange={(e) => setGroupName(e.target.value)}
-                placeholder={t.createGroup.groupNamePlaceholder}
+    
                 maxLength={80}
                 className="min-h-[48px] w-full rounded-2xl border border-[var(--color-border)] bg-[var(--color-bg)] px-4 text-base text-[var(--color-ink)] outline-none placeholder:text-[var(--color-ink-muted)]/60 focus:border-[var(--color-brand)] focus:bg-white focus:ring-2 focus:ring-[var(--color-brand)]/20"
               />
@@ -211,7 +209,7 @@ export default function CreateGroupPage() {
 
             <div className="space-y-2">
               <label className="block text-sm font-semibold text-[var(--color-ink)]">
-                {t.createGroup.membersLabel}
+                ຊື່ໝູ່ໃນກຸ່ມ
               </label>
               <div className="space-y-2">
                 {members.map((name, idx) => (
@@ -220,7 +218,7 @@ export default function CreateGroupPage() {
                       type="text"
                       value={name}
                       onChange={(e) => updateMember(idx, e.target.value)}
-                      placeholder={`${t.createGroup.memberPlaceholder} ${idx + 1}`}
+                      placeholder={`ຊື່ໝູ່ ${idx + 1}`}
                       maxLength={60}
                       className="min-h-[46px] flex-1 rounded-2xl border border-[var(--color-border)] bg-[var(--color-bg)] px-4 text-base text-[var(--color-ink)] outline-none placeholder:text-[var(--color-ink-muted)]/60 focus:border-[var(--color-brand)] focus:bg-white focus:ring-2 focus:ring-[var(--color-brand)]/20"
                     />
@@ -228,7 +226,7 @@ export default function CreateGroupPage() {
                       <button
                         type="button"
                         onClick={() => removeMemberRow(idx)}
-                        aria-label={t.createGroup.removeMember}
+                        aria-label="ລຶບ"
                         className="btn-press inline-flex h-[46px] w-[46px] shrink-0 items-center justify-center rounded-2xl border border-[var(--color-border)] bg-white text-[var(--color-ink-muted)] hover:border-[var(--color-danger)]/40 hover:bg-[var(--color-danger-soft)] hover:text-[var(--color-danger)]"
                       >
                         <Trash2 className="h-4 w-4" />
@@ -243,7 +241,7 @@ export default function CreateGroupPage() {
                 className="btn-press inline-flex min-h-[44px] w-full items-center justify-center gap-1.5 rounded-2xl border border-dashed border-[var(--color-border)] bg-white px-4 text-sm font-semibold text-[var(--color-ink-muted)] hover:border-[var(--color-brand)]/50 hover:text-[var(--color-brand)]"
               >
                 <Plus className="h-4 w-4" />
-                <span>{t.createGroup.addMemberBtn}</span>
+                <span>ເພີ່ມໝູ່</span>
               </button>
             </div>
 
@@ -263,8 +261,8 @@ export default function CreateGroupPage() {
             >
               <span>
                 {submitting
-                  ? t.createGroup.creatingBtn
-                  : t.createGroup.createBtn}
+                  ? "ກຳລັງສ້າງ..."
+                  : "ສ້າງກຸ່ມ"}
               </span>
               {!submitting && <ArrowRight className="h-5 w-5" />}
             </button>
@@ -275,7 +273,7 @@ export default function CreateGroupPage() {
           <section className="space-y-2.5 rounded-3xl border border-[var(--color-border)] bg-white p-4">
             <h3 className="flex items-center gap-2 text-sm font-bold text-[var(--color-ink)]">
               <Users className="h-4 w-4 text-[var(--color-brand)]" />
-              <span>{t.createGroup.recentGroupsTitle}</span>
+              <span>ກຸ່ມຫຼ້າສຸດ</span>
             </h3>
             <div className="divide-y divide-[var(--color-border)]">
               {recentGroups.map((g) => (
@@ -288,7 +286,7 @@ export default function CreateGroupPage() {
                     {g.name}
                   </span>
                   <span className="inline-flex shrink-0 items-center gap-1 text-xs font-semibold text-[var(--color-brand)]">
-                    {t.createGroup.openRecent}
+                    ເປີດ
                     <ArrowRight className="h-3.5 w-3.5" />
                   </span>
                 </Link>
@@ -299,26 +297,26 @@ export default function CreateGroupPage() {
 
         <section className="space-y-2.5 rounded-3xl border border-[var(--color-border)] bg-[var(--color-surface-muted)]/60 p-4">
           <h3 className="text-sm font-bold text-[var(--color-ink)]">
-            {t.createGroup.howItWorksTitle}
+            ວິທີໃຊ້ງານ
           </h3>
           <ol className="space-y-2 text-xs leading-relaxed text-[var(--color-ink-muted)]">
             <li className="flex gap-2.5">
               <span className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-white text-[11px] font-bold text-[var(--color-brand)]">
                 1
               </span>
-              <span>{t.createGroup.step1}</span>
+              <span>ສ້າງກຸ່ມເທື່ອດຽວ ແລ້ວແຊຣ໌ລິ້ງໃຫ້ໝູ່.</span>
             </li>
             <li className="flex gap-2.5">
               <span className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-white text-[11px] font-bold text-[var(--color-brand)]">
                 2
               </span>
-              <span>{t.createGroup.step2}</span>
+              <span>ແຕ່ລະຄົນເລືອກຊື່ຕົວເອງ ແລະ ອັບໂຫຼດ QR ທະນາຄານ (ຖ້າຕ້ອງການ).</span>
             </li>
             <li className="flex gap-2.5">
               <span className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-white text-[11px] font-bold text-[var(--color-brand)]">
                 3
               </span>
-              <span>{t.createGroup.step3}</span>
+              <span>ເພີ່ມລາຍການຕອນຊື້ເຄື່ອງ</span>
             </li>
           </ol>
         </section>
