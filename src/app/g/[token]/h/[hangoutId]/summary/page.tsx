@@ -1,0 +1,674 @@
+"use client";
+
+import { use, useCallback, useEffect, useState } from "react";
+import {
+  ArrowRight,
+  Check,
+  CheckCircle2,
+  ChevronDown,
+  ChevronUp,
+  Copy,
+  QrCode,
+  RefreshCw,
+  RotateCcw,
+  ShieldAlert,
+  Undo2,
+  WifiOff,
+} from "lucide-react";
+import { useLanguage } from "@/components/LanguageProvider";
+import { Header } from "@/components/ui/Header";
+import { NotFoundView } from "@/components/ui/NotFoundView";
+import { QrModal } from "@/components/ui/QrModal";
+import { Toast } from "@/components/ui/Toast";
+import { useAutoReload } from "@/hooks/useAutoReload";
+import { formatDateShort, formatDateTime, formatKip } from "@/lib/format";
+import { copyTextToClipboard } from "@/lib/preferences";
+import type { HangoutDetailResponse, MemberView } from "@/lib/types";
+
+export default function SummaryPage({
+  params,
+}: {
+  params: Promise<{ token: string; hangoutId: string }>;
+}) {
+  const { token, hangoutId } = use(params);
+  const { locale, t } = useLanguage();
+
+  const [data, setData] = useState<HangoutDetailResponse | null>(null);
+  const [notFound, setNotFound] = useState(false);
+  const [loading, setLoading] = useState(true);
+  const [syncError, setSyncError] = useState(false);
+  const [busyKey, setBusyKey] = useState<string | null>(null);
+  const [qrViewer, setQrViewer] = useState<MemberView | null>(null);
+  const [expandedMembers, setExpandedMembers] = useState<Record<string, boolean>>({});
+  const [toast, setToast] = useState<{
+    message: string;
+    tone?: "default" | "success" | "error";
+  } | null>(null);
+
+  const loadData = useCallback(async () => {
+    try {
+      const res = await fetch(`/api/g/${token}/hangouts/${hangoutId}`, {
+        cache: "no-store",
+      });
+      if (res.status === 404) {
+        setNotFound(true);
+        setLoading(false);
+        return;
+      }
+      if (!res.ok) {
+        setSyncError(true);
+        setLoading(false);
+        return;
+      }
+      const json: HangoutDetailResponse = await res.json();
+      setData(json);
+      setSyncError(false);
+      setNotFound(false);
+    } catch {
+      setSyncError(true);
+    } finally {
+      setLoading(false);
+    }
+  }, [token, hangoutId]);
+
+  useEffect(() => {
+    void loadData();
+  }, [loadData]);
+
+  const { isOffline, triggerReload } = useAutoReload(loadData, {
+    intervalMs: 5000,
+    enabled: !notFound,
+  });
+
+  if (notFound) return <NotFoundView />;
+
+  if (loading && !data) {
+    return (
+      <div className="flex min-h-dvh flex-col">
+        <Header
+          title={t.summary.title}
+          backHref={`/g/${token}/h/${hangoutId}`}
+        />
+        <div className="flex flex-1 items-center justify-center p-6 text-sm text-[var(--color-ink-muted)]">
+          {t.app.loading}
+        </div>
+      </div>
+    );
+  }
+
+  if (!data) {
+    return (
+      <div className="flex min-h-dvh flex-col">
+        <Header
+          title={t.summary.title}
+          backHref={`/g/${token}/h/${hangoutId}`}
+        />
+        <div className="flex flex-1 flex-col items-center justify-center gap-4 p-6 text-center">
+          <p className="text-sm text-[var(--color-ink-muted)]">
+            {t.app.syncError}
+          </p>
+          <button
+            type="button"
+            onClick={() => {
+              setLoading(true);
+              void triggerReload();
+            }}
+            className="btn-press inline-flex min-h-[46px] items-center gap-2 rounded-2xl bg-[var(--color-brand)] px-5 text-sm font-semibold text-white"
+          >
+            <RefreshCw className="h-4 w-4" />
+            <span>{t.app.retry}</span>
+          </button>
+        </div>
+      </div>
+    );
+  }
+
+  const memberMap = new Map(data.members.map((m) => [m.id, m]));
+  const { calculation, payments, hangout } = data;
+  const hasAnyRounding = calculation.transfers.some(
+    (tr) => tr.roundingDiffKip > 0,
+  );
+  const isSettled = hangout.status === "settled";
+
+  const handleMarkPaid = async (
+    fromMemberId: string,
+    toMemberId: string,
+    amountKip: number,
+    clearedKip: number,
+  ) => {
+    const key = `${fromMemberId}:${toMemberId}`;
+    setBusyKey(key);
+    try {
+      const res = await fetch(
+        `/api/g/${token}/hangouts/${hangoutId}/payments`,
+        {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            from_member: fromMemberId,
+            to_member: toMemberId,
+            amount_kip: amountKip,
+            cleared_kip: clearedKip,
+          }),
+        },
+      );
+      if (res.status === 409) {
+        await loadData();
+        setToast({ message: t.app.syncError, tone: "error" });
+        return;
+      }
+      if (!res.ok) {
+        setToast({ message: t.app.genericError, tone: "error" });
+        return;
+      }
+      await loadData();
+      setToast({ message: t.summary.paidBadge, tone: "success" });
+    } catch {
+      setToast({ message: t.app.genericError, tone: "error" });
+    } finally {
+      setBusyKey(null);
+    }
+  };
+
+  const handleUndoPayment = async (paymentId: string) => {
+    setBusyKey(paymentId);
+    try {
+      const res = await fetch(`/api/g/${token}/payments/${paymentId}`, {
+        method: "DELETE",
+      });
+      if (!res.ok) {
+        setToast({ message: t.app.genericError, tone: "error" });
+        return;
+      }
+      await loadData();
+    } catch {
+      setToast({ message: t.app.genericError, tone: "error" });
+    } finally {
+      setBusyKey(null);
+    }
+  };
+
+  const handleToggleStatus = async (nextStatus: "open" | "settled") => {
+    setBusyKey("status");
+    try {
+      const res = await fetch(`/api/g/${token}/hangouts/${hangoutId}`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ status: nextStatus }),
+      });
+      if (!res.ok) {
+        setToast({ message: t.app.genericError, tone: "error" });
+        return;
+      }
+      await loadData();
+    } catch {
+      setToast({ message: t.app.genericError, tone: "error" });
+    } finally {
+      setBusyKey(null);
+    }
+  };
+
+  const handleCopySummary = async () => {
+    const lines: string[] = [];
+    lines.push(
+      `${t.summary.copyHeader}: ${hangout.title} (${formatDateShort(
+        hangout.date,
+        locale,
+      )})`,
+    );
+    lines.push(`${t.summary.copyTotal}: ${formatKip(calculation.totalKip)}`);
+    lines.push("");
+
+    if (calculation.transfers.length > 0) {
+      lines.push(t.summary.copyTransfers);
+      for (const tr of calculation.transfers) {
+        const from = memberMap.get(tr.fromMemberId)?.name ?? "?";
+        const to = memberMap.get(tr.toMemberId)?.name ?? "?";
+        const roundNote =
+          tr.roundingDiffKip > 0
+            ? ` (${t.summary.copyRounded} ${formatKip(tr.clearedKip)})`
+            : "";
+        lines.push(`• ${from} ${t.summary.pays} ${to}: ${formatKip(tr.amountKip)}${roundNote}`);
+      }
+    } else {
+      lines.push(t.summary.copyAllSettled);
+    }
+
+    if (payments.length > 0) {
+      lines.push("");
+      lines.push(t.summary.copyPaid);
+      for (const p of payments) {
+        const from = memberMap.get(p.from_member)?.name ?? "?";
+        const to = memberMap.get(p.to_member)?.name ?? "?";
+        lines.push(`✓ ${from} → ${to}: ${formatKip(p.amount_kip)}`);
+      }
+    }
+
+    lines.push("");
+    lines.push(t.summary.copyBalances);
+    for (const b of calculation.balances) {
+      const name = memberMap.get(b.memberId)?.name ?? "?";
+      lines.push(
+        `• ${name}: ${t.summary.copyPaidTag} ${formatKip(b.paidKip)}, ${t.summary.copyShareTag} ${formatKip(b.shareKip)} → ${formatKip(b.balanceKip, true)}`,
+      );
+    }
+
+    const ok = await copyTextToClipboard(lines.join("\n"));
+    setToast({
+      message: ok ? t.summary.copiedSummary : t.app.copyFailed,
+      tone: ok ? "success" : "error",
+    });
+  };
+
+  const toggleMemberExpand = (memberId: string) => {
+    setExpandedMembers((prev) => ({ ...prev, [memberId]: !prev[memberId] }));
+  };
+
+  return (
+    <div className="flex min-h-dvh flex-col pb-24">
+      <Header
+        title={t.summary.title}
+        subtitle={`${hangout.title} · ${formatDateShort(hangout.date, locale)}`}
+        backHref={`/g/${token}/h/${hangoutId}`}
+        backLabel={t.summary.backToHangout}
+      />
+
+      <main className="flex-1 space-y-4 px-4 py-4">
+        {(isOffline || syncError) && (
+          <div className="flex items-center justify-between gap-2 rounded-2xl bg-[#FFF7ED] px-3.5 py-2.5 text-xs font-medium text-[#9A3412]">
+            <span className="flex items-center gap-1.5">
+              <WifiOff className="h-4 w-4 shrink-0" />
+              {isOffline ? t.app.offline : t.app.syncError}
+            </span>
+            <button
+              type="button"
+              onClick={() => void triggerReload()}
+              className="rounded-lg bg-white px-2.5 py-1 font-semibold ring-1 ring-[#FDBA74]"
+            >
+              {t.app.retry}
+            </button>
+          </div>
+        )}
+
+        {/* Total banner */}
+        <section className="flex items-center justify-between gap-3 rounded-3xl border border-[var(--color-border)] bg-white p-4 shadow-xs">
+          <div>
+            <p className="text-xs font-medium text-[var(--color-ink-muted)]">
+              {t.summary.totalSpent}
+            </p>
+            <p className="tabular-nums text-2xl font-bold text-[var(--color-ink)]">
+              {formatKip(calculation.totalKip)}
+            </p>
+          </div>
+          <span
+            className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-bold ${
+              isSettled || calculation.allSettled
+                ? "bg-[var(--color-positive-soft)] text-[var(--color-positive)]"
+                : "bg-[var(--color-brand-soft)] text-[var(--color-brand-dark)]"
+            }`}
+          >
+            {(isSettled || calculation.allSettled) && (
+              <CheckCircle2 className="h-4 w-4" />
+            )}
+            {isSettled || calculation.allSettled
+              ? t.summary.statusSettled
+              : t.summary.statusOpen}
+          </span>
+        </section>
+
+        {/* Settled celebration */}
+        {calculation.allSettled && payments.length > 0 && (
+          <section className="rounded-2xl border border-[var(--color-positive)]/25 bg-[var(--color-positive-soft)] p-4 text-[var(--color-positive)]">
+            <p className="font-bold">{t.summary.settledBannerTitle}</p>
+            <p className="mt-0.5 text-xs opacity-90">
+              {t.summary.settledBannerBody}
+            </p>
+          </section>
+        )}
+
+        {/* Who pays whom */}
+        <section className="space-y-3">
+          <h2 className="text-sm font-bold text-[var(--color-ink)]">
+            {t.summary.whoPaysWhom}
+          </h2>
+
+          {calculation.transfers.length === 0 ? (
+            <div className="rounded-3xl border border-dashed border-[var(--color-border)] bg-white/80 p-5 text-center text-sm text-[var(--color-ink-muted)]">
+              {t.summary.noTransfersNeeded}
+            </div>
+          ) : (
+            <div className="space-y-3">
+              {calculation.transfers.map((tr) => {
+                const from = memberMap.get(tr.fromMemberId);
+                const to = memberMap.get(tr.toMemberId);
+                const key = `${tr.fromMemberId}:${tr.toMemberId}`;
+                const isBusy = busyKey === key;
+
+                return (
+                  <div
+                    key={key}
+                    className="space-y-3 rounded-3xl border border-[var(--color-border)] bg-white p-4 shadow-xs"
+                  >
+                    <div className="flex items-start justify-between gap-3">
+                      <div className="min-w-0 flex-1 space-y-1">
+                        <div className="flex flex-wrap items-center gap-1.5 text-base font-bold text-[var(--color-ink)]">
+                          <span>{from?.name ?? "?"}</span>
+                          <ArrowRight className="h-4 w-4 text-[var(--color-brand)]" />
+                          <span>{to?.name ?? "?"}</span>
+                        </div>
+                        <p className="tabular-nums text-2xl font-bold text-[var(--color-brand-dark)]">
+                          {formatKip(tr.amountKip)}
+                        </p>
+                        {tr.roundingDiffKip > 0 && (
+                          <p className="tabular-nums text-xs text-[var(--color-ink-muted)]">
+                            {t.summary.roundedFrom} {formatKip(tr.clearedKip)}
+                          </p>
+                        )}
+                      </div>
+
+                      {to?.qr_url ? (
+                        <button
+                          type="button"
+                          onClick={() => setQrViewer(to)}
+                          className="btn-press flex h-20 w-20 shrink-0 flex-col items-center justify-center overflow-hidden rounded-2xl border border-[var(--color-border)] bg-white p-1"
+                        >
+                          <img
+                            src={to.qr_url}
+                            alt={`${to.name} QR`}
+                            className="h-full w-full object-contain"
+                          />
+                        </button>
+                      ) : (
+                        <div className="flex h-20 w-20 shrink-0 flex-col items-center justify-center rounded-2xl border border-dashed border-[var(--color-border)] bg-[var(--color-bg)] px-1 text-center text-[10px] text-[var(--color-ink-muted)]">
+                          <QrCode className="mb-1 h-5 w-5 opacity-45" />
+                          <span className="leading-tight">
+                            {t.summary.noQrUploaded}
+                          </span>
+                        </div>
+                      )}
+                    </div>
+
+                    {to?.qr_url && (
+                      <div className="space-y-1.5 rounded-2xl bg-[#FFF7ED] p-2.5 text-xs text-[#9A3412]">
+                        <div className="flex items-start gap-2">
+                          <ShieldAlert className="mt-0.5 h-3.5 w-3.5 shrink-0" />
+                          <div>
+                            <p>{t.summary.qrSafetyBanner}</p>
+                            {to.qr_updated_at && (
+                              <p className="mt-0.5 opacity-80">
+                                {t.summary.qrUpdatedAt}:{" "}
+                                {formatDateTime(to.qr_updated_at, locale)}
+                              </p>
+                            )}
+                          </div>
+                        </div>
+                      </div>
+                    )}
+
+                    <div className="flex gap-2">
+                      {to?.qr_url && (
+                        <button
+                          type="button"
+                          onClick={() => setQrViewer(to)}
+                          className="btn-press inline-flex min-h-[46px] flex-1 items-center justify-center gap-1.5 rounded-2xl border border-[var(--color-border)] bg-[var(--color-bg)] px-3 text-sm font-semibold text-[var(--color-ink)]"
+                        >
+                          <QrCode className="h-4 w-4 text-[var(--color-brand)]" />
+                          <span>{t.summary.showQr}</span>
+                        </button>
+                      )}
+                      <button
+                        type="button"
+                        disabled={isBusy}
+                        onClick={() =>
+                          void handleMarkPaid(
+                            tr.fromMemberId,
+                            tr.toMemberId,
+                            tr.amountKip,
+                            tr.clearedKip,
+                          )
+                        }
+                        className="btn-press inline-flex min-h-[46px] flex-1 items-center justify-center gap-1.5 rounded-2xl bg-[var(--color-brand)] px-4 text-sm font-bold text-white hover:bg-[var(--color-brand-dark)] disabled:opacity-60"
+                      >
+                        <Check className="h-4 w-4" />
+                        <span>
+                          {isBusy
+                            ? t.summary.markingPaid
+                            : t.summary.markPaidBtn}
+                        </span>
+                      </button>
+                    </div>
+                  </div>
+                );
+              })}
+
+              {hasAnyRounding && (
+                <p className="rounded-2xl bg-[var(--color-surface-muted)] px-3.5 py-2.5 text-xs leading-relaxed text-[var(--color-ink-muted)]">
+                  {t.summary.roundingNote}
+                </p>
+              )}
+            </div>
+          )}
+        </section>
+
+        {/* Paid transfers */}
+        {payments.length > 0 && (
+          <section className="space-y-2.5 rounded-3xl border border-[var(--color-border)] bg-white p-4 shadow-xs">
+            <h2 className="text-sm font-bold text-[var(--color-ink)]">
+              {t.summary.paidTransfersTitle}
+            </h2>
+            <div className="divide-y divide-[var(--color-border)]">
+              {payments.map((p) => {
+                const from = memberMap.get(p.from_member)?.name ?? "?";
+                const to = memberMap.get(p.to_member)?.name ?? "?";
+                return (
+                  <div
+                    key={p.id}
+                    className="flex items-center justify-between gap-2 py-2.5 first:pt-0 last:pb-0"
+                  >
+                    <div className="min-w-0 flex-1">
+                      <div className="flex flex-wrap items-center gap-1.5 text-sm font-semibold text-[var(--color-ink)]">
+                        <span className="inline-flex h-5 w-5 items-center justify-center rounded-full bg-[var(--color-positive-soft)] text-[var(--color-positive)]">
+                          <Check className="h-3 w-3" />
+                        </span>
+                        <span>{from}</span>
+                        <ArrowRight className="h-3 w-3 text-[var(--color-ink-muted)]" />
+                        <span>{to}</span>
+                      </div>
+                      <p className="tabular-nums mt-0.5 text-xs text-[var(--color-ink-muted)]">
+                        {formatKip(p.amount_kip)}
+                        {p.cleared_kip !== p.amount_kip
+                          ? ` (${t.summary.clearedLabel} ${formatKip(p.cleared_kip)})`
+                          : ""}
+                      </p>
+                    </div>
+                    <button
+                      type="button"
+                      disabled={busyKey === p.id}
+                      onClick={() => void handleUndoPayment(p.id)}
+                      className="btn-press inline-flex min-h-[38px] shrink-0 items-center gap-1 rounded-xl border border-[var(--color-border)] bg-[var(--color-bg)] px-3 text-xs font-semibold text-[var(--color-ink)] disabled:opacity-50"
+                    >
+                      <Undo2 className="h-3.5 w-3.5" />
+                      <span>{t.summary.undoBtn}</span>
+                    </button>
+                  </div>
+                );
+              })}
+            </div>
+          </section>
+        )}
+
+        {/* Balances table */}
+        <section className="space-y-2.5 rounded-3xl border border-[var(--color-border)] bg-white p-4 shadow-xs">
+          <h2 className="text-sm font-bold text-[var(--color-ink)]">
+            {t.summary.balancesTitle}
+          </h2>
+          <div className="overflow-x-auto">
+            <table className="w-full text-sm">
+              <thead>
+                <tr className="border-b border-[var(--color-border)] text-left text-[11px] font-semibold text-[var(--color-ink-muted)]">
+                  <th className="pb-2 pr-2">{t.summary.colName}</th>
+                  <th className="pb-2 px-1 text-right">{t.summary.colPaid}</th>
+                  <th className="pb-2 px-1 text-right">{t.summary.colShare}</th>
+                  <th className="pb-2 pl-2 text-right">{t.summary.colBalance}</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-[var(--color-border)]/70">
+                {calculation.balances.map((b) => {
+                  const name = memberMap.get(b.memberId)?.name ?? "?";
+                  const isPos = b.balanceKip > 0;
+                  const isNeg = b.balanceKip < 0;
+                  return (
+                    <tr key={b.memberId}>
+                      <td className="py-2.5 pr-2 font-semibold text-[var(--color-ink)]">
+                        {name}
+                      </td>
+                      <td className="tabular-nums py-2.5 px-1 text-right text-xs text-[var(--color-ink-muted)]">
+                        {formatKip(b.paidKip)}
+                      </td>
+                      <td className="tabular-nums py-2.5 px-1 text-right text-xs text-[var(--color-ink-muted)]">
+                        {formatKip(b.shareKip)}
+                      </td>
+                      <td
+                        className={`tabular-nums py-2.5 pl-2 text-right font-bold ${
+                          isPos
+                            ? "text-[var(--color-positive)]"
+                            : isNeg
+                              ? "text-[var(--color-negative)]"
+                              : "text-[var(--color-ink-muted)]"
+                        }`}
+                      >
+                        {formatKip(b.balanceKip, true)}
+                      </td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
+        </section>
+
+        {/* Item breakdown per person */}
+        <section className="space-y-2.5 rounded-3xl border border-[var(--color-border)] bg-white p-4 shadow-xs">
+          <h2 className="text-sm font-bold text-[var(--color-ink)]">
+            {t.summary.breakdownTitle}
+          </h2>
+          <div className="divide-y divide-[var(--color-border)]">
+            {calculation.balances.map((b) => {
+              const name = memberMap.get(b.memberId)?.name ?? "?";
+              const open = Boolean(expandedMembers[b.memberId]);
+              return (
+                <div key={b.memberId} className="py-2 first:pt-0 last:pb-0">
+                  <button
+                    type="button"
+                    onClick={() => toggleMemberExpand(b.memberId)}
+                    className="flex min-h-[44px] w-full items-center justify-between gap-2 text-left"
+                  >
+                    <span className="font-semibold text-[var(--color-ink)]">
+                      {name}
+                    </span>
+                    <div className="flex items-center gap-2">
+                      <span className="tabular-nums text-sm font-semibold text-[var(--color-brand-dark)]">
+                        {formatKip(b.shareKip)}
+                      </span>
+                      {open ? (
+                        <ChevronUp className="h-4 w-4 text-[var(--color-ink-muted)]" />
+                      ) : (
+                        <ChevronDown className="h-4 w-4 text-[var(--color-ink-muted)]" />
+                      )}
+                    </div>
+                  </button>
+                  {open && (
+                    <div className="mt-1 space-y-1.5 rounded-2xl bg-[var(--color-bg)] p-3 text-xs">
+                      {b.items.length === 0 ? (
+                        <p className="text-[var(--color-ink-muted)]">
+                          {t.summary.breakdownEmpty}
+                        </p>
+                      ) : (
+                        b.items.map((it) => (
+                          <div
+                            key={it.itemId}
+                            className="flex items-baseline justify-between gap-2"
+                          >
+                            <div className="min-w-0">
+                              <span className="font-semibold text-[var(--color-ink)]">
+                                {it.itemName}
+                              </span>
+                              <span className="ml-1.5 text-[var(--color-ink-muted)]">
+                                (1/{it.sharerCount} {t.summary.splitOf}{" "}
+                                {formatKip(it.priceKip)})
+                              </span>
+                            </div>
+                            <span className="tabular-nums shrink-0 font-bold text-[var(--color-ink)]">
+                              {formatKip(it.shareKip)}
+                            </span>
+                          </div>
+                        ))
+                      )}
+                    </div>
+                  )}
+                </div>
+              );
+            })}
+          </div>
+        </section>
+
+        {/* Reopen / close button */}
+        <div className="flex justify-center pt-1">
+          {isSettled ? (
+            <button
+              type="button"
+              disabled={busyKey === "status"}
+              onClick={() => void handleToggleStatus("open")}
+              className="btn-press inline-flex min-h-[44px] items-center gap-2 rounded-full border border-[var(--color-border)] bg-white px-5 text-sm font-semibold text-[var(--color-ink)] disabled:opacity-50"
+            >
+              <RotateCcw className="h-4 w-4" />
+              <span>{t.summary.reopenBtn}</span>
+            </button>
+          ) : (
+            calculation.allSettled &&
+            data.items.length > 0 && (
+              <button
+                type="button"
+                disabled={busyKey === "status"}
+                onClick={() => void handleToggleStatus("settled")}
+                className="btn-press inline-flex min-h-[44px] items-center gap-2 rounded-full bg-[var(--color-positive)] px-5 text-sm font-semibold text-white disabled:opacity-50"
+              >
+                <CheckCircle2 className="h-4 w-4" />
+                <span>{t.summary.closeBtn}</span>
+              </button>
+            )
+          )}
+        </div>
+      </main>
+
+      {/* Sticky bottom copy button */}
+      <div className="safe-bottom fixed inset-x-0 bottom-0 z-20 mx-auto max-w-lg border-t border-[var(--color-border)] bg-[var(--color-bg)]/95 px-4 pt-3 backdrop-blur-md">
+        <button
+          type="button"
+          onClick={() => void handleCopySummary()}
+          className="btn-press flex min-h-[50px] w-full items-center justify-center gap-2 rounded-2xl bg-[var(--color-ink)] px-6 text-sm font-bold text-white shadow-sm hover:opacity-95"
+        >
+          <Copy className="h-4 w-4" />
+          <span>{t.summary.copySummaryBtn}</span>
+        </button>
+      </div>
+
+      {qrViewer && qrViewer.qr_url && (
+        <QrModal
+          memberName={qrViewer.name}
+          qrUrl={qrViewer.qr_url}
+          qrUpdatedAt={qrViewer.qr_updated_at}
+          onClose={() => setQrViewer(null)}
+        />
+      )}
+
+      {toast && (
+        <Toast
+          message={toast.message}
+          tone={toast.tone}
+          onClose={() => setToast(null)}
+        />
+      )}
+    </div>
+  );
+}

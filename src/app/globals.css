@@ -1,0 +1,59 @@
+@import "tailwindcss";
+
+@theme inline {
+  --color-bg: #f6f5f0;
+  --color-surface: #ffffff;
+  --color-surface-muted: #f0eee7;
+  --color-border: #e4e0d6;
+  --color-ink: #1a1c19;
+  --color-ink-muted: #5c6158;
+  --color-brand: #0f766e;
+  --color-brand-dark: #0d625b;
+  --color-brand-soft: #e8f5f3;
+  --color-positive: #047857;
+  --color-positive-soft: #ecfdf5;
+  --color-negative: #c2410c;
+  --color-negative-soft: #fff4ed;
+  --color-danger: #be123c;
+  --color-danger-soft: #fff1f2;
+  --font-sans: var(--font-noto-sans-lao), var(--font-inter), system-ui, -apple-system, sans-serif;
+}
+
+html,
+body {
+  background-color: var(--color-bg);
+  color: var(--color-ink);
+  font-family: var(--font-noto-sans-lao), var(--font-inter), system-ui, -apple-system, sans-serif;
+  -webkit-font-smoothing: antialiased;
+  overflow-x: hidden;
+}
+
+/* Nice crisp wrapping for Lao and English text on narrow 375px phones */
+body {
+  overflow-wrap: break-word;
+  word-break: normal;
+  line-height: 1.55;
+}
+
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+}
+
+.safe-bottom {
+  padding-bottom: max(1rem, env(safe-area-inset-bottom));
+}
+
+.btn-press {
+  transition: transform 100ms ease, background-color 140ms ease, border-color 140ms ease, color 140ms ease;
+}
+
+.btn-press:active:not(:disabled) {
+  transform: scale(0.98);
+}
+
+/* Prevent iOS auto-zoom on form inputs */
+input,
+select,
+textarea {
+  font-size: 16px;
+}
