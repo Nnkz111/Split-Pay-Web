@@ -27,7 +27,8 @@ export function ItemFormView({ token, hangoutId, itemId }: ItemFormViewProps) {
 
   const [name, setName] = useState("");
   const [priceText, setPriceText] = useState("");
-  const [paidBy, setPaidBy] = useState<string>("");
+  const [payerIds, setPayerIds] = useState<string[]>([]);
+  const [payerAmounts, setPayerAmounts] = useState<Record<string, string>>({});
   const [sharerIds, setSharerIds] = useState<string[]>([]);
   const [saving, setSaving] = useState(false);
   const [deleting, setDeleting] = useState(false);
@@ -74,10 +75,22 @@ export function ItemFormView({ token, hangoutId, itemId }: ItemFormViewProps) {
         }
         setName(item.name);
         setPriceText(formatKipPlain(item.price_kip));
-        setPaidBy(item.paid_by);
+        const existingPayers =
+          item.payers && item.payers.length > 0
+            ? item.payers
+            : [{ member_id: item.paid_by, amount_kip: item.price_kip }];
+        setPayerIds(existingPayers.map((p) => p.member_id));
+        const nextAmounts: Record<string, string> = {};
+        if (existingPayers.length > 1) {
+          for (const p of existingPayers) {
+            nextAmounts[p.member_id] = formatKipPlain(p.amount_kip);
+          }
+        }
+        setPayerAmounts(nextAmounts);
         setSharerIds(item.sharer_ids);
       } else {
-        setPaidBy(defaultPayer);
+        setPayerIds(defaultPayer ? [defaultPayer] : []);
+        setPayerAmounts({});
         setSharerIds(attendees.map((m) => m.id));
       }
     } catch {
@@ -111,7 +124,7 @@ export function ItemFormView({ token, hangoutId, itemId }: ItemFormViewProps) {
   const candidateMembers = detail.members.filter(
     (m) =>
       attendeeSet.has(m.id) ||
-      m.id === paidBy ||
+      payerIds.includes(m.id) ||
       sharerIds.includes(m.id),
   );
   const attendeeIds = detail.members
@@ -135,6 +148,38 @@ export function ItemFormView({ token, hangoutId, itemId }: ItemFormViewProps) {
     setPriceText(formatKipPlain(num));
   };
 
+  const togglePayer = (id: string) => {
+    setPayerIds((prev) => {
+      if (prev.includes(id)) {
+        setPayerAmounts((curr) => {
+          const next = { ...curr };
+          delete next[id];
+          return next;
+        });
+        return prev.filter((x) => x !== id);
+      }
+      return [...prev, id];
+    });
+  };
+
+  const handlePayerAmountChange = (memberId: string, val: string) => {
+    const digits = val.replace(/[^\d]/g, "");
+    if (!digits) {
+      setPayerAmounts((prev) => ({ ...prev, [memberId]: "" }));
+      return;
+    }
+    const num = Number(digits);
+    if (!Number.isSafeInteger(num)) return;
+    setPayerAmounts((prev) => ({ ...prev, [memberId]: formatKipPlain(num) }));
+  };
+
+  const isMultiPayer = payerIds.length > 1;
+  const payerSum = isMultiPayer
+    ? payerIds.reduce((acc, id) => acc + (parseKipInput(payerAmounts[id] ?? "") ?? 0), 0)
+    : 0;
+  const payerRemaining =
+    isMultiPayer && parsedPrice ? parsedPrice - payerSum : null;
+
   const toggleSharer = (id: string) => {
     setSharerIds((prev) =>
       prev.includes(id) ? prev.filter((x) => x !== id) : [...prev, id],
@@ -155,10 +200,35 @@ export function ItemFormView({ token, hangoutId, itemId }: ItemFormViewProps) {
       setError("ກະລຸນາປ້ອນລາຄາເປັນກີບຫຼາຍກວ່າ 0.");
       return;
     }
-    if (!paidBy) {
+    if (payerIds.length === 0) {
       setError("ກະລຸນາເລືອກຜູ້ຈ່າຍ.");
       return;
     }
+
+    let payersPayload: Array<{ member_id: string; amount_kip: number }>;
+    if (payerIds.length === 1) {
+      payersPayload = [{ member_id: payerIds[0], amount_kip: parsedPrice }];
+    } else {
+      payersPayload = [];
+      let sum = 0;
+      for (const id of payerIds) {
+        const amt = parseKipInput(payerAmounts[id] ?? "");
+        if (!amt || amt <= 0) {
+          const memberName = detail.members.find((m) => m.id === id)?.name ?? "?";
+          setError(`ກະລຸນາປ້ອນຈຳນວນເງິນທີ່ ${memberName} ຈ່າຍ.`);
+          return;
+        }
+        payersPayload.push({ member_id: id, amount_kip: amt });
+        sum += amt;
+      }
+      if (sum !== parsedPrice) {
+        setError(
+          `ຍອດທີ່ແຕ່ລະຄົນຈ່າຍລວມກັນ (${formatKipPlain(sum)} ₭) ຕ້ອງເທົ່າກັບລາຄາລາຍການ (${formatKipPlain(parsedPrice)} ₭).`,
+        );
+        return;
+      }
+    }
+
     if (sharerIds.length === 0) {
       setError("ກະລຸນາເລືອກຜູ້ຫານຢ່າງໜ້ອຍ 1 ຄົນ.");
       return;
@@ -177,7 +247,8 @@ export function ItemFormView({ token, hangoutId, itemId }: ItemFormViewProps) {
         body: JSON.stringify({
           name: trimmedName,
           price_kip: parsedPrice,
-          paid_by: paidBy,
+          paid_by: payersPayload[0].member_id,
+          payers: payersPayload,
           sharer_ids: sharerIds,
           actor_member_id: meId,
         }),
@@ -192,6 +263,10 @@ export function ItemFormView({ token, hangoutId, itemId }: ItemFormViewProps) {
       if (addAnother && !isEditing) {
         setName("");
         setPriceText("");
+        setPayerAmounts({});
+        if (payerIds.length > 1) {
+          setPayerIds([payerIds[0]]);
+        }
         setSharerIds(attendeeIds);
         setToast({ message: "ບັນທຶກລາຍການແລ້ວ", tone: "success" });
         return;
@@ -296,12 +371,12 @@ export function ItemFormView({ token, hangoutId, itemId }: ItemFormViewProps) {
             </label>
             <div className="flex flex-wrap gap-2">
               {candidateMembers.map((m) => {
-                const selected = paidBy === m.id;
+                const selected = payerIds.includes(m.id);
                 return (
                   <button
                     key={m.id}
                     type="button"
-                    onClick={() => setPaidBy(m.id)}
+                    onClick={() => togglePayer(m.id)}
                     className={`btn-press inline-flex min-h-[46px] items-center gap-1.5 rounded-2xl px-4 text-sm font-semibold ring-1 ${
                       selected
                         ? "bg-[var(--color-ink)] text-white ring-[var(--color-ink)]"
@@ -314,6 +389,59 @@ export function ItemFormView({ token, hangoutId, itemId }: ItemFormViewProps) {
                 );
               })}
             </div>
+
+            {isMultiPayer && (
+              <div className="mt-2 space-y-2 rounded-2xl border border-[var(--color-border)] bg-[var(--color-bg)] p-3">
+                {payerIds.map((id) => {
+                  const m = detail.members.find((x) => x.id === id);
+                  return (
+                    <div key={id} className="flex items-center gap-2">
+                      <span className="min-w-0 flex-1 truncate text-sm font-semibold text-[var(--color-ink)]">
+                        {m?.name ?? "?"}
+                      </span>
+                      <div className="relative w-36 shrink-0">
+                        <input
+                          type="text"
+                          inputMode="numeric"
+                          pattern="[0-9,]*"
+                          value={payerAmounts[id] ?? ""}
+                          onChange={(e) => handlePayerAmountChange(id, e.target.value)}
+                          placeholder="0"
+                          aria-label={`ຈຳນວນເງິນທີ່ ${m?.name ?? ""} ຈ່າຍ`}
+                          className="tabular-nums min-h-[42px] w-full rounded-xl border border-[var(--color-border)] bg-white px-3 pr-7 text-right text-sm font-bold outline-none focus:border-[var(--color-brand)] focus:ring-2 focus:ring-[var(--color-brand)]/20"
+                        />
+                        <span className="pointer-events-none absolute right-2.5 top-1/2 -translate-y-1/2 text-xs font-bold text-[var(--color-ink-muted)]">
+                          ₭
+                        </span>
+                      </div>
+                    </div>
+                  );
+                })}
+
+                {payerRemaining !== null && (
+                  <div
+                    className={`flex items-center justify-between border-t border-[var(--color-border)] pt-2 text-xs font-semibold tabular-nums ${
+                      payerRemaining === 0
+                        ? "text-[var(--color-positive)]"
+                        : payerRemaining > 0
+                          ? "text-[var(--color-negative)]"
+                          : "text-[var(--color-danger)]"
+                    }`}
+                  >
+                    <span>
+                      ລວມ: {formatKipPlain(payerSum)} / {formatKipPlain(parsedPrice ?? 0)} ₭
+                    </span>
+                    <span>
+                      {payerRemaining === 0
+                        ? "ຄົບແລ້ວ"
+                        : payerRemaining > 0
+                          ? `ຍັງຂາດ ${formatKipPlain(payerRemaining)} ₭`
+                          : `ເກີນ ${formatKipPlain(Math.abs(payerRemaining))} ₭`}
+                    </span>
+                  </div>
+                )}
+              </div>
+            )}
           </div>
 
           {/* Shared by */}

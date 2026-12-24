@@ -300,3 +300,99 @@ test("splitItemPrice assigns remainder kip in member creation order", () => {
   assert.equal(split.get(chai.id), 2);
   assert.equal(split.get(da.id), 2);
 });
+
+test("multi-payer item with custom amounts credits each payer accurately", () => {
+  const result = calculateHangoutSummary({
+    members: [ann, boss, chai, da],
+    attendeeIds: [ann.id, boss.id, chai.id, da.id],
+    items: [
+      {
+        id: "i-multi",
+        name: "Shopping cart",
+        price_kip: 200000,
+        paid_by: ann.id,
+        payers: [
+          { member_id: ann.id, amount_kip: 120000 },
+          { member_id: boss.id, amount_kip: 80000 },
+        ],
+        sharer_ids: [ann.id, boss.id, chai.id, da.id],
+      },
+    ],
+    payments: [],
+  });
+
+  assert.equal(result.totalKip, 200000);
+  assert.equal(result.totalBalanceCheck, 0);
+
+  const byId = new Map(result.balances.map((b) => [b.memberId, b]));
+  assert.equal(byId.get(ann.id)?.paidKip, 120000);
+  assert.equal(byId.get(ann.id)?.shareKip, 50000);
+  assert.equal(byId.get(ann.id)?.balanceKip, 70000);
+
+  assert.equal(byId.get(boss.id)?.paidKip, 80000);
+  assert.equal(byId.get(boss.id)?.shareKip, 50000);
+  assert.equal(byId.get(boss.id)?.balanceKip, 30000);
+
+  assert.equal(byId.get(chai.id)?.paidKip, 0);
+  assert.equal(byId.get(chai.id)?.shareKip, 50000);
+  assert.equal(byId.get(chai.id)?.balanceKip, -50000);
+
+  assert.equal(byId.get(da.id)?.paidKip, 0);
+  assert.equal(byId.get(da.id)?.shareKip, 50000);
+  assert.equal(byId.get(da.id)?.balanceKip, -50000);
+
+  // Greedy: Chai pays Ann 50k; Da pays Ann 20k and Boss 30k
+  assert.equal(result.transfers.length, 3);
+  assert.deepEqual(result.transfers, [
+    {
+      fromMemberId: chai.id,
+      toMemberId: ann.id,
+      amountKip: 50000,
+      clearedKip: 50000,
+      roundingDiffKip: 0,
+    },
+    {
+      fromMemberId: da.id,
+      toMemberId: boss.id,
+      amountKip: 30000,
+      clearedKip: 30000,
+      roundingDiffKip: 0,
+    },
+    {
+      fromMemberId: da.id,
+      toMemberId: ann.id,
+      amountKip: 20000,
+      clearedKip: 20000,
+      roundingDiffKip: 0,
+    },
+  ]);
+
+  const settled = calculateHangoutSummary({
+    members: [ann, boss, chai, da],
+    attendeeIds: [ann.id, boss.id, chai.id, da.id],
+    items: [
+      {
+        id: "i-multi",
+        name: "Shopping cart",
+        price_kip: 200000,
+        paid_by: ann.id,
+        payers: [
+          { member_id: ann.id, amount_kip: 120000 },
+          { member_id: boss.id, amount_kip: 80000 },
+        ],
+        sharer_ids: [ann.id, boss.id, chai.id, da.id],
+      },
+    ],
+    payments: result.transfers.map((tr) => ({
+      from_member: tr.fromMemberId,
+      to_member: tr.toMemberId,
+      amount_kip: tr.amountKip,
+      cleared_kip: tr.clearedKip,
+    })),
+  });
+  assert.equal(settled.allSettled, true);
+  assert.equal(settled.totalBalanceCheck, 0);
+  for (const b of settled.balances) {
+    assert.equal(b.balanceKip, 0);
+  }
+});

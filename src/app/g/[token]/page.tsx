@@ -26,7 +26,12 @@ import { NotFoundView } from "@/components/ui/NotFoundView";
 import { QrModal } from "@/components/ui/QrModal";
 import { Toast } from "@/components/ui/Toast";
 import { useAutoReload } from "@/hooks/useAutoReload";
-import { formatDateShort, formatKip, todayIsoDate } from "@/lib/format";
+import {
+  formatDateShort,
+  formatKip,
+  roundKipToThousand,
+  todayIsoDate,
+} from "@/lib/format";
 import {
   copyTextToClipboard,
   getMyMemberId,
@@ -311,7 +316,9 @@ export default function GroupHomePage({
   };
 
   const renderHangoutCard = (h: GroupDashboardResponse["hangouts"][number]) => {
-    const myShare = meId ? h.my_share_by_member[meId] : undefined;
+    const rawMyBalance = meId ? h.my_balance_by_member[meId] : undefined;
+    const roundedMyBalance =
+      rawMyBalance !== undefined ? roundKipToThousand(rawMyBalance) : undefined;
     const isSettled = h.status === "settled";
     return (
       <Link
@@ -360,13 +367,19 @@ export default function GroupHomePage({
               {formatKip(h.total_kip)}
             </p>
           </div>
-          {myShare !== undefined && myShare > 0 && (
+          {roundedMyBalance !== undefined && roundedMyBalance !== 0 && (
             <div className="text-right">
               <p className="text-[11px] text-[var(--color-ink-muted)]">
-                ສ່ວນຂອງຂ້ອຍ
+                {roundedMyBalance < 0 ? "ຈຳນວນທີ່ຂ້ອຍຕ້ອງຈ່າຍ" : "ຈະໄດ້ຮັບຄືນ"}
               </p>
-              <p className="tabular-nums text-sm font-semibold text-[var(--color-brand-dark)]">
-                {formatKip(myShare)}
+              <p
+                className={`tabular-nums text-sm font-semibold ${
+                  roundedMyBalance < 0
+                    ? "text-[var(--color-negative)]"
+                    : "text-[var(--color-positive)]"
+                }`}
+              >
+                {formatKip(Math.abs(rawMyBalance!))}
               </p>
             </div>
           )}

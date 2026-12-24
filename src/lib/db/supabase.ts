@@ -11,6 +11,7 @@ import type {
   HangoutRecord,
   HangoutStatus,
   HangoutSummaryCard,
+  ItemPayer,
   ItemRecord,
   MemberRecord,
   MemberView,
@@ -160,31 +161,55 @@ export class SupabaseDataStore implements DataStore {
     const itemIds = rawItems.map((i) => i.id as string);
 
     const sharesByItem = new Map<string, string[]>();
+    const payersByItem = new Map<string, ItemPayer[]>();
     if (itemIds.length > 0) {
-      const { data: shareRows } = await this.client
-        .from("item_shares")
-        .select("item_id, member_id")
-        .in("item_id", itemIds);
+      const [{ data: shareRows }, { data: payerRows }] = await Promise.all([
+        this.client
+          .from("item_shares")
+          .select("item_id, member_id")
+          .in("item_id", itemIds),
+        this.client
+          .from("item_payers")
+          .select("item_id, member_id, amount_kip")
+          .in("item_id", itemIds),
+      ]);
       for (const s of shareRows ?? []) {
         const list = sharesByItem.get(s.item_id as string) ?? [];
         list.push(s.member_id as string);
         sharesByItem.set(s.item_id as string, list);
       }
+      for (const p of payerRows ?? []) {
+        const list = payersByItem.get(p.item_id as string) ?? [];
+        list.push({
+          member_id: p.member_id as string,
+          amount_kip: Number(p.amount_kip),
+        });
+        payersByItem.set(p.item_id as string, list);
+      }
     }
 
-    const items: ItemRecord[] = rawItems.map((row) => ({
-      id: row.id as string,
-      hangout_id: row.hangout_id as string,
-      name: row.name as string,
-      price_kip: Number(row.price_kip),
-      paid_by: row.paid_by as string,
-      created_by: (row.created_by as string | null) ?? null,
-      updated_by: (row.updated_by as string | null) ?? null,
-      created_at: row.created_at as string,
-      updated_at: row.updated_at as string,
-      deleted_at: (row.deleted_at as string | null) ?? null,
-      sharer_ids: sharesByItem.get(row.id as string) ?? [],
-    }));
+    const items: ItemRecord[] = rawItems.map((row) => {
+      const priceKip = Number(row.price_kip);
+      const paidBy = row.paid_by as string;
+      const storedPayers = payersByItem.get(row.id as string);
+      return {
+        id: row.id as string,
+        hangout_id: row.hangout_id as string,
+        name: row.name as string,
+        price_kip: priceKip,
+        paid_by: paidBy,
+        payers:
+          storedPayers && storedPayers.length > 0
+            ? storedPayers
+            : [{ member_id: paidBy, amount_kip: priceKip }],
+        created_by: (row.created_by as string | null) ?? null,
+        updated_by: (row.updated_by as string | null) ?? null,
+        created_at: row.created_at as string,
+        updated_at: row.updated_at as string,
+        deleted_at: (row.deleted_at as string | null) ?? null,
+        sharer_ids: sharesByItem.get(row.id as string) ?? [],
+      };
+    });
 
     const payments: PaymentRecord[] = (paymentsRes.data ?? []).map((row) => ({
       id: row.id as string,
@@ -331,15 +356,31 @@ export class SupabaseDataStore implements DataStore {
         .filter((i) => !i.deleted_at)
         .map((i) => i.id as string);
       const sharesByItem = new Map<string, string[]>();
+      const payersByItem = new Map<string, ItemPayer[]>();
       if (activeItemIds.length > 0) {
-        const { data: shareRows } = await this.client
-          .from("item_shares")
-          .select("item_id, member_id")
-          .in("item_id", activeItemIds);
+        const [{ data: shareRows }, { data: payerRows }] = await Promise.all([
+          this.client
+            .from("item_shares")
+            .select("item_id, member_id")
+            .in("item_id", activeItemIds),
+          this.client
+            .from("item_payers")
+            .select("item_id, member_id, amount_kip")
+            .in("item_id", activeItemIds),
+        ]);
         for (const s of shareRows ?? []) {
           const list = sharesByItem.get(s.item_id as string) ?? [];
           list.push(s.member_id as string);
           sharesByItem.set(s.item_id as string, list);
+        }
+        for (const p of payerRows ?? []) {
+          const list = payersByItem.get(p.item_id as string) ?? [];
+          list.push({
+            member_id: p.member_id as string,
+            amount_kip: Number(p.amount_kip),
+          });
+          payersByItem.set(p.item_id as string, list);
+          historyIds.add(p.member_id as string);
         }
       }
 
@@ -348,13 +389,20 @@ export class SupabaseDataStore implements DataStore {
         if (row.created_by) historyIds.add(row.created_by as string);
         if (row.updated_by) historyIds.add(row.updated_by as string);
         if (row.deleted_at) continue;
+        const priceKip = Number(row.price_kip);
+        const paidBy = row.paid_by as string;
+        const storedPayers = payersByItem.get(row.id as string);
         const list = itemsByHangout.get(row.hangout_id as string) ?? [];
         list.push({
           id: row.id as string,
           hangout_id: row.hangout_id as string,
           name: row.name as string,
-          price_kip: Number(row.price_kip),
-          paid_by: row.paid_by as string,
+          price_kip: priceKip,
+          paid_by: paidBy,
+          payers:
+            storedPayers && storedPayers.length > 0
+              ? storedPayers
+              : [{ member_id: paidBy, amount_kip: priceKip }],
           created_by: (row.created_by as string | null) ?? null,
           updated_by: (row.updated_by as string | null) ?? null,
           created_at: row.created_at as string,
@@ -397,8 +445,10 @@ export class SupabaseDataStore implements DataStore {
         payments,
       });
       const myShareByMember: Record<string, number> = {};
+      const myBalanceByMember: Record<string, number> = {};
       for (const b of calc.balances) {
         myShareByMember[b.memberId] = b.shareKip;
+        myBalanceByMember[b.memberId] = b.balanceKip;
       }
       return {
         ...h,
@@ -408,6 +458,7 @@ export class SupabaseDataStore implements DataStore {
         total_kip: calc.totalKip,
         pending_transfer_count: calc.transfers.length,
         my_share_by_member: myShareByMember,
+        my_balance_by_member: myBalanceByMember,
       };
     });
 
@@ -709,6 +760,7 @@ export class SupabaseDataStore implements DataStore {
       name: string;
       price_kip: number;
       paid_by: string;
+      payers?: ItemPayer[];
       sharer_ids: string[];
       actor_member_id?: string | null;
     },
@@ -725,10 +777,22 @@ export class SupabaseDataStore implements DataStore {
       .maybeSingle();
     if (!hangout) return null;
 
+    const priceKip = Math.trunc(input.price_kip);
+    const finalPayers: ItemPayer[] =
+      input.payers && input.payers.length > 0
+        ? input.payers.map((p) => ({
+            member_id: p.member_id,
+            amount_kip: Math.trunc(p.amount_kip),
+          }))
+        : [{ member_id: input.paid_by, amount_kip: priceKip }];
+    const payerSum = finalPayers.reduce((acc, p) => acc + p.amount_kip, 0);
+    if (payerSum !== priceKip) return null;
+    const primaryPaidBy = finalPayers[0].member_id;
+
     const uniqueSharers = Array.from(new Set(input.sharer_ids));
     const checkMemberIds = Array.from(
       new Set([
-        input.paid_by,
+        ...finalPayers.map((p) => p.member_id),
         ...uniqueSharers,
         ...(input.actor_member_id ? [input.actor_member_id] : []),
       ]),
@@ -748,8 +812,8 @@ export class SupabaseDataStore implements DataStore {
       .insert({
         hangout_id: hangoutId,
         name: input.name.trim(),
-        price_kip: Math.trunc(input.price_kip),
-        paid_by: input.paid_by,
+        price_kip: priceKip,
+        paid_by: primaryPaidBy,
         created_by: input.actor_member_id ?? null,
         updated_by: input.actor_member_id ?? null,
         updated_at: now,
@@ -758,10 +822,20 @@ export class SupabaseDataStore implements DataStore {
       .single();
     if (error || !item) throw new Error(error?.message || "Failed to create item");
 
-    const { error: shareErr } = await this.client.from("item_shares").insert(
-      uniqueSharers.map((member_id) => ({ item_id: item.id, member_id })),
-    );
+    const [{ error: shareErr }, { error: payerErr }] = await Promise.all([
+      this.client
+        .from("item_shares")
+        .insert(uniqueSharers.map((member_id) => ({ item_id: item.id, member_id }))),
+      this.client.from("item_payers").insert(
+        finalPayers.map((p) => ({
+          item_id: item.id,
+          member_id: p.member_id,
+          amount_kip: p.amount_kip,
+        })),
+      ),
+    ]);
     if (shareErr) throw new Error(shareErr.message);
+    if (payerErr) throw new Error(payerErr.message);
 
     await this.syncHangoutStatusAfterChange(hangoutId, group.id);
 
@@ -771,6 +845,7 @@ export class SupabaseDataStore implements DataStore {
       name: item.name as string,
       price_kip: Number(item.price_kip),
       paid_by: item.paid_by as string,
+      payers: finalPayers,
       created_by: (item.created_by as string | null) ?? null,
       updated_by: (item.updated_by as string | null) ?? null,
       created_at: item.created_at as string,
@@ -787,6 +862,7 @@ export class SupabaseDataStore implements DataStore {
       name?: string;
       price_kip?: number;
       paid_by?: string;
+      payers?: ItemPayer[];
       sharer_ids?: string[];
       actor_member_id?: string | null;
       restore?: boolean;
@@ -813,6 +889,7 @@ export class SupabaseDataStore implements DataStore {
 
     const checkMemberIds = new Set<string>();
     if (patch.paid_by) checkMemberIds.add(patch.paid_by);
+    if (patch.payers) patch.payers.forEach((p) => checkMemberIds.add(p.member_id));
     if (patch.actor_member_id) checkMemberIds.add(patch.actor_member_id);
     if (patch.sharer_ids) patch.sharer_ids.forEach((id) => checkMemberIds.add(id));
 
@@ -826,12 +903,35 @@ export class SupabaseDataStore implements DataStore {
       if (!validMembers || validMembers.length !== ids.length) return null;
     }
 
+    const nextPrice =
+      patch.price_kip !== undefined
+        ? Math.trunc(patch.price_kip)
+        : Number(existing.price_kip);
+
+    if (patch.payers && patch.payers.length > 0) {
+      const sum = patch.payers.reduce(
+        (acc, p) => acc + Math.trunc(p.amount_kip),
+        0,
+      );
+      if (sum !== nextPrice) return null;
+    } else if (patch.price_kip !== undefined && patch.paid_by === undefined) {
+      const { data: existingPayers } = await this.client
+        .from("item_payers")
+        .select("member_id")
+        .eq("item_id", itemId);
+      if ((existingPayers ?? []).length > 1) return null;
+    }
+
     const updateObj: Record<string, unknown> = {
       updated_at: new Date().toISOString(),
     };
     if (patch.name !== undefined) updateObj.name = patch.name.trim();
-    if (patch.price_kip !== undefined) updateObj.price_kip = Math.trunc(patch.price_kip);
-    if (patch.paid_by !== undefined) updateObj.paid_by = patch.paid_by;
+    if (patch.price_kip !== undefined) updateObj.price_kip = nextPrice;
+    if (patch.payers && patch.payers.length > 0) {
+      updateObj.paid_by = patch.payers[0].member_id;
+    } else if (patch.paid_by !== undefined) {
+      updateObj.paid_by = patch.paid_by;
+    }
     if (patch.actor_member_id !== undefined) updateObj.updated_by = patch.actor_member_id;
     if (patch.restore) updateObj.deleted_at = null;
 
@@ -842,6 +942,51 @@ export class SupabaseDataStore implements DataStore {
       .select("*")
       .single();
     if (error || !updated) throw new Error(error?.message || "Failed to update item");
+
+    let finalPayers: ItemPayer[];
+    if (patch.payers && patch.payers.length > 0) {
+      finalPayers = patch.payers.map((p) => ({
+        member_id: p.member_id,
+        amount_kip: Math.trunc(p.amount_kip),
+      }));
+      await this.client.from("item_payers").delete().eq("item_id", itemId);
+      await this.client.from("item_payers").insert(
+        finalPayers.map((p) => ({
+          item_id: itemId,
+          member_id: p.member_id,
+          amount_kip: p.amount_kip,
+        })),
+      );
+    } else if (patch.paid_by !== undefined) {
+      finalPayers = [{ member_id: patch.paid_by, amount_kip: nextPrice }];
+      await this.client.from("item_payers").delete().eq("item_id", itemId);
+      await this.client.from("item_payers").insert({
+        item_id: itemId,
+        member_id: patch.paid_by,
+        amount_kip: nextPrice,
+      });
+    } else {
+      const { data: payerRows } = await this.client
+        .from("item_payers")
+        .select("member_id, amount_kip")
+        .eq("item_id", itemId);
+      if ((payerRows ?? []).length === 1 && patch.price_kip !== undefined) {
+        const singleMember = payerRows![0].member_id as string;
+        await this.client
+          .from("item_payers")
+          .update({ amount_kip: nextPrice })
+          .eq("item_id", itemId)
+          .eq("member_id", singleMember);
+        finalPayers = [{ member_id: singleMember, amount_kip: nextPrice }];
+      } else if (payerRows && payerRows.length > 0) {
+        finalPayers = payerRows.map((p) => ({
+          member_id: p.member_id as string,
+          amount_kip: Number(p.amount_kip),
+        }));
+      } else {
+        finalPayers = [{ member_id: updated.paid_by as string, amount_kip: nextPrice }];
+      }
+    }
 
     let finalSharerIds: string[];
     if (patch.sharer_ids !== undefined) {
@@ -866,6 +1011,7 @@ export class SupabaseDataStore implements DataStore {
       name: updated.name as string,
       price_kip: Number(updated.price_kip),
       paid_by: updated.paid_by as string,
+      payers: finalPayers,
       created_by: (updated.created_by as string | null) ?? null,
       updated_by: (updated.updated_by as string | null) ?? null,
       created_at: updated.created_at as string,

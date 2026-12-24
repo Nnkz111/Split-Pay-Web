@@ -24,7 +24,11 @@ import {
   compressReceiptImage,
   validateImageClientSide,
 } from "@/lib/client-image";
-import { formatDateShort, formatKip } from "@/lib/format";
+import {
+  formatDateShort,
+  formatKip,
+  roundKipToThousand,
+} from "@/lib/format";
 import { getMyMemberId, saveRecentGroup } from "@/lib/preferences";
 import type { HangoutDetailResponse, ReceiptView } from "@/lib/types";
 
@@ -390,17 +394,38 @@ function HangoutPageInner({
             </p>
           </div>
           <div className="border-l border-[var(--color-border)] pl-3">
-            <p className="text-xs font-medium text-[var(--color-ink-muted)]">
-              ສ່ວນຂອງຂ້ອຍ
-            </p>
-            <p className="tabular-nums mt-0.5 text-2xl font-bold tracking-tight text-[var(--color-brand-dark)]">
-              {myBalance ? formatKip(myBalance.shareKip) : "—"}
-            </p>
-            {myBalance && myBalance.paidKip > 0 && (
-              <p className="tabular-nums mt-0.5 text-[11px] text-[var(--color-ink-muted)]">
-                ຂ້ອຍຈ່າຍໄປ: {formatKip(myBalance.paidKip)}
-              </p>
-            )}
+            {(() => {
+              const roundedMyBalance = myBalance
+                ? roundKipToThousand(myBalance.balanceKip)
+                : null;
+              const isOwe = roundedMyBalance !== null && roundedMyBalance < 0;
+              const isReceive =
+                roundedMyBalance !== null && roundedMyBalance > 0;
+              return (
+                <>
+                  <p className="text-xs font-medium text-[var(--color-ink-muted)]">
+                    {isReceive ? "ຈະໄດ້ຮັບຄືນ" : "ຈຳນວນທີ່ຂ້ອຍຕ້ອງຈ່າຍ"}
+                  </p>
+                  <p
+                    className={`tabular-nums mt-0.5 text-2xl font-bold tracking-tight ${
+                      isOwe
+                        ? "text-[var(--color-negative)]"
+                        : isReceive
+                          ? "text-[var(--color-positive)]"
+                          : "text-[var(--color-brand-dark)]"
+                    }`}
+                  >
+                    {myBalance
+                      ? formatKip(
+                          roundedMyBalance === 0
+                            ? 0
+                            : Math.abs(myBalance.balanceKip),
+                        )
+                      : "—"}
+                  </p>
+                </>
+              );
+            })()}
           </div>
         </section>
 
@@ -507,7 +532,15 @@ function HangoutPageInner({
           ) : (
             <div className="space-y-2">
               {data.items.map((item) => {
-                const payerName = memberMap.get(item.paid_by)?.name ?? "?";
+                const payerName =
+                  item.payers && item.payers.length > 1
+                    ? item.payers
+                        .map(
+                          (p) =>
+                            `${memberMap.get(p.member_id)?.name ?? "?"} (${formatKip(p.amount_kip)})`,
+                        )
+                        .join(", ")
+                    : (memberMap.get(item.paid_by)?.name ?? "?");
                 const allAttendeesShared =
                   attendees.length > 1 &&
                   attendees.every((a) => item.sharer_ids.includes(a.id)) &&

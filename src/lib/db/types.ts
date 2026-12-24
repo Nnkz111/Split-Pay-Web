@@ -4,6 +4,7 @@ import type {
   HangoutDetailResponse,
   HangoutRecord,
   HangoutStatus,
+  ItemPayer,
   ItemRecord,
   MemberRecord,
   MemberView,
@@ -72,6 +73,7 @@ export interface DataStore {
       name: string;
       price_kip: number;
       paid_by: string;
+      payers?: ItemPayer[];
       sharer_ids: string[];
       actor_member_id?: string | null;
     },
@@ -83,6 +85,7 @@ export interface DataStore {
       name?: string;
       price_kip?: number;
       paid_by?: string;
+      payers?: ItemPayer[];
       sharer_ids?: string[];
       actor_member_id?: string | null;
       restore?: boolean;

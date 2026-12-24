@@ -70,6 +70,16 @@ create table if not exists public.item_shares (
 
 create index if not exists idx_item_shares_member on public.item_shares(member_id);
 
+-- 6b. Item payers (supports multiple people paying custom amounts for one item)
+create table if not exists public.item_payers (
+  item_id uuid not null references public.items(id) on delete cascade,
+  member_id uuid not null references public.members(id),
+  amount_kip bigint not null check (amount_kip > 0),
+  primary key (item_id, member_id)
+);
+
+create index if not exists idx_item_payers_member on public.item_payers(member_id);
+
 -- 7. Payments (stores both rounded amount paid and exact amount cleared)
 create table if not exists public.payments (
   id uuid primary key default gen_random_uuid(),
@@ -104,6 +114,7 @@ alter table public.hangouts enable row level security;
 alter table public.hangout_members enable row level security;
 alter table public.items enable row level security;
 alter table public.item_shares enable row level security;
+alter table public.item_payers enable row level security;
 alter table public.payments enable row level security;
 alter table public.receipts enable row level security;
 

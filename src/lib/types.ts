@@ -38,6 +38,12 @@ export interface HangoutSummaryCard extends HangoutRecord {
   total_kip: number;
   pending_transfer_count: number;
   my_share_by_member: Record<string, number>;
+  my_balance_by_member: Record<string, number>;
+}
+
+export interface ItemPayer {
+  member_id: string;
+  amount_kip: number;
 }
 
 export interface ItemRecord {
@@ -46,6 +52,7 @@ export interface ItemRecord {
   name: string;
   price_kip: number;
   paid_by: string;
+  payers?: ItemPayer[];
   created_by: string | null;
   updated_by: string | null;
   created_at: string;

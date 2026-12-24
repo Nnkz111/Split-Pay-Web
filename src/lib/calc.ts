@@ -15,6 +15,7 @@ export interface CalcItemInput {
   name: string;
   price_kip: number;
   paid_by: string;
+  payers?: Array<{ member_id: string; amount_kip: number }>;
   sharer_ids: string[];
   deleted_at?: string | null;
 }
@@ -156,9 +157,32 @@ export function calculateHangoutSummary(params: {
       continue;
     }
 
-    ensureMember(item.paid_by);
     totalKip += price;
-    paidByMember.set(item.paid_by, (paidByMember.get(item.paid_by) ?? 0) + price);
+
+    if (item.payers && item.payers.length > 0) {
+      let payerSum = 0;
+      for (const payer of item.payers) {
+        const amt = assertWholeKip(
+          payer.amount_kip,
+          `item(${item.id}).payer(${payer.member_id}).amount_kip`,
+        );
+        if (amt <= 0) continue;
+        ensureMember(payer.member_id);
+        paidByMember.set(
+          payer.member_id,
+          (paidByMember.get(payer.member_id) ?? 0) + amt,
+        );
+        payerSum += amt;
+      }
+      if (payerSum !== price) {
+        throw new Error(
+          `item(${item.id}) payer amounts (${payerSum}) must equal price_kip (${price})`,
+        );
+      }
+    } else {
+      ensureMember(item.paid_by);
+      paidByMember.set(item.paid_by, (paidByMember.get(item.paid_by) ?? 0) + price);
+    }
 
     // Ensure any unexpected sharer ID is tracked, then sort in member-creation order
     const uniqueSharerIds = Array.from(new Set(item.sharer_ids));

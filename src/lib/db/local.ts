@@ -18,6 +18,7 @@ import type {
   HangoutRecord,
   HangoutStatus,
   HangoutSummaryCard,
+  ItemPayer,
   ItemRecord,
   MemberRecord,
   MemberView,
@@ -32,8 +33,9 @@ interface LocalDbSchema {
   members: MemberRecord[];
   hangouts: HangoutRecord[];
   hangout_members: Array<{ hangout_id: string; member_id: string }>;
-  items: Array<Omit<ItemRecord, "sharer_ids">>;
+  items: Array<Omit<ItemRecord, "sharer_ids" | "payers">>;
   item_shares: Array<{ item_id: string; member_id: string }>;
+  item_payers: Array<{ item_id: string; member_id: string; amount_kip: number }>;
   payments: PaymentRecord[];
   receipts: ReceiptRecord[];
 }
@@ -45,6 +47,7 @@ const EMPTY_DB: LocalDbSchema = {
   hangout_members: [],
   items: [],
   item_shares: [],
+  item_payers: [],
   payments: [],
   receipts: [],
 };
@@ -91,6 +94,7 @@ export class LocalDataStore implements DataStore {
         hangout_members: [],
         items: [],
         item_shares: [],
+        item_payers: [],
         payments: [],
         receipts: [],
       };
@@ -133,6 +137,11 @@ export class LocalDataStore implements DataStore {
         if (item.updated_by) history.add(item.updated_by);
       }
     }
+    for (const ip of db.item_payers) {
+      if (hangoutIds.has(db.items.find((i) => i.id === ip.item_id)?.hangout_id ?? "")) {
+        history.add(ip.member_id);
+      }
+    }
     for (const p of db.payments) {
       if (hangoutIds.has(p.hangout_id)) {
         history.add(p.from_member);
@@ -153,10 +162,26 @@ export class LocalDataStore implements DataStore {
       arr.push(s.member_id);
       sharesMap.set(s.item_id, arr);
     }
+    const payersMap = new Map<string, ItemPayer[]>();
+    for (const p of db.item_payers) {
+      const arr = payersMap.get(p.item_id) ?? [];
+      arr.push({ member_id: p.member_id, amount_kip: Math.trunc(p.amount_kip) });
+      payersMap.set(p.item_id, arr);
+    }
     return db.items
       .filter((i) => i.hangout_id === hangoutId && (includeDeleted || !i.deleted_at))
       .sort((a, b) => a.created_at.localeCompare(b.created_at) || a.id.localeCompare(b.id))
-      .map((i) => ({ ...i, sharer_ids: sharesMap.get(i.id) ?? [] }));
+      .map((i) => {
+        const storedPayers = payersMap.get(i.id);
+        return {
+          ...i,
+          payers:
+            storedPayers && storedPayers.length > 0
+              ? storedPayers
+              : [{ member_id: i.paid_by, amount_kip: Math.trunc(i.price_kip) }],
+          sharer_ids: sharesMap.get(i.id) ?? [],
+        };
+      });
   }
 
   private syncStatus(db: LocalDbSchema, hangoutId: string) {
@@ -272,8 +297,10 @@ export class LocalDataStore implements DataStore {
           payments,
         });
         const myShareByMember: Record<string, number> = {};
+        const myBalanceByMember: Record<string, number> = {};
         for (const b of calc.balances) {
           myShareByMember[b.memberId] = b.shareKip;
+          myBalanceByMember[b.memberId] = b.balanceKip;
         }
         return {
           ...h,
@@ -283,6 +310,7 @@ export class LocalDataStore implements DataStore {
           total_kip: calc.totalKip,
           pending_transfer_count: calc.transfers.length,
           my_share_by_member: myShareByMember,
+          my_balance_by_member: myBalanceByMember,
         };
       });
 
@@ -562,6 +590,7 @@ export class LocalDataStore implements DataStore {
       name: string;
       price_kip: number;
       paid_by: string;
+      payers?: ItemPayer[];
       sharer_ids: string[];
       actor_member_id?: string | null;
     },
@@ -576,12 +605,25 @@ export class LocalDataStore implements DataStore {
       );
       if (!hangout) return null;
 
+      const priceKip = Math.trunc(input.price_kip);
+      const finalPayers: ItemPayer[] =
+        input.payers && input.payers.length > 0
+          ? input.payers.map((p) => ({
+              member_id: p.member_id,
+              amount_kip: Math.trunc(p.amount_kip),
+            }))
+          : [{ member_id: input.paid_by, amount_kip: priceKip }];
+      const primaryPaidBy = finalPayers[0].member_id;
+
+      const payerSum = finalPayers.reduce((acc, p) => acc + p.amount_kip, 0);
+      if (payerSum !== priceKip) return null;
+
       const groupMemberIds = new Set(
         db.members.filter((m) => m.group_id === group.id).map((m) => m.id),
       );
       const uniqueSharers = Array.from(new Set(input.sharer_ids));
       if (
-        !groupMemberIds.has(input.paid_by) ||
+        !finalPayers.every((p) => groupMemberIds.has(p.member_id)) ||
         !uniqueSharers.every((id) => groupMemberIds.has(id)) ||
         (input.actor_member_id && !groupMemberIds.has(input.actor_member_id))
       ) {
@@ -589,12 +631,12 @@ export class LocalDataStore implements DataStore {
       }
 
       const now = new Date().toISOString();
-      const item: Omit<ItemRecord, "sharer_ids"> = {
+      const item: Omit<ItemRecord, "sharer_ids" | "payers"> = {
         id: crypto.randomUUID(),
         hangout_id: hangoutId,
         name: input.name.trim(),
-        price_kip: Math.trunc(input.price_kip),
-        paid_by: input.paid_by,
+        price_kip: priceKip,
+        paid_by: primaryPaidBy,
         created_by: input.actor_member_id ?? null,
         updated_by: input.actor_member_id ?? null,
         created_at: now,
@@ -602,12 +644,19 @@ export class LocalDataStore implements DataStore {
         deleted_at: null,
       };
       db.items.push(item);
+      for (const p of finalPayers) {
+        db.item_payers.push({
+          item_id: item.id,
+          member_id: p.member_id,
+          amount_kip: p.amount_kip,
+        });
+      }
       for (const member_id of uniqueSharers) {
         db.item_shares.push({ item_id: item.id, member_id });
       }
       this.syncStatus(db, hangoutId);
       await this.writeDb(db);
-      return { ...item, sharer_ids: uniqueSharers };
+      return { ...item, payers: finalPayers, sharer_ids: uniqueSharers };
     });
   }
 
@@ -618,6 +667,7 @@ export class LocalDataStore implements DataStore {
       name?: string;
       price_kip?: number;
       paid_by?: string;
+      payers?: ItemPayer[];
       sharer_ids?: string[];
       actor_member_id?: string | null;
       restore?: boolean;
@@ -640,6 +690,12 @@ export class LocalDataStore implements DataStore {
       );
       if (patch.paid_by && !groupMemberIds.has(patch.paid_by)) return null;
       if (
+        patch.payers &&
+        !patch.payers.every((p) => groupMemberIds.has(p.member_id))
+      ) {
+        return null;
+      }
+      if (
         patch.actor_member_id &&
         !groupMemberIds.has(patch.actor_member_id)
       ) {
@@ -652,12 +708,66 @@ export class LocalDataStore implements DataStore {
         return null;
       }
 
+      const nextPrice =
+        patch.price_kip !== undefined
+          ? Math.trunc(patch.price_kip)
+          : Math.trunc(item.price_kip);
+
+      if (patch.payers && patch.payers.length > 0) {
+        const sum = patch.payers.reduce(
+          (acc, p) => acc + Math.trunc(p.amount_kip),
+          0,
+        );
+        if (sum !== nextPrice) return null;
+      } else if (patch.price_kip !== undefined && patch.paid_by === undefined) {
+        // Price changed without specifying new payers; only allow if single payer
+        const existingPayers = db.item_payers.filter((p) => p.item_id === itemId);
+        if (existingPayers.length > 1) return null;
+      }
+
       if (patch.name !== undefined) item.name = patch.name.trim();
-      if (patch.price_kip !== undefined) item.price_kip = Math.trunc(patch.price_kip);
-      if (patch.paid_by !== undefined) item.paid_by = patch.paid_by;
+      item.price_kip = nextPrice;
       if (patch.actor_member_id !== undefined) item.updated_by = patch.actor_member_id;
       if (patch.restore) item.deleted_at = null;
       item.updated_at = new Date().toISOString();
+
+      let finalPayers: ItemPayer[];
+      if (patch.payers && patch.payers.length > 0) {
+        finalPayers = patch.payers.map((p) => ({
+          member_id: p.member_id,
+          amount_kip: Math.trunc(p.amount_kip),
+        }));
+        item.paid_by = finalPayers[0].member_id;
+        db.item_payers = db.item_payers.filter((p) => p.item_id !== itemId);
+        for (const p of finalPayers) {
+          db.item_payers.push({
+            item_id: itemId,
+            member_id: p.member_id,
+            amount_kip: p.amount_kip,
+          });
+        }
+      } else if (patch.paid_by !== undefined) {
+        item.paid_by = patch.paid_by;
+        finalPayers = [{ member_id: patch.paid_by, amount_kip: nextPrice }];
+        db.item_payers = db.item_payers.filter((p) => p.item_id !== itemId);
+        db.item_payers.push({
+          item_id: itemId,
+          member_id: patch.paid_by,
+          amount_kip: nextPrice,
+        });
+      } else {
+        const existingPayers = db.item_payers.filter((p) => p.item_id === itemId);
+        if (existingPayers.length === 1 && patch.price_kip !== undefined) {
+          existingPayers[0].amount_kip = nextPrice;
+        }
+        finalPayers =
+          existingPayers.length > 0
+            ? existingPayers.map((p) => ({
+                member_id: p.member_id,
+                amount_kip: Math.trunc(p.amount_kip),
+              }))
+            : [{ member_id: item.paid_by, amount_kip: nextPrice }];
+      }
 
       let finalSharers: string[];
       if (patch.sharer_ids !== undefined) {
@@ -674,7 +784,7 @@ export class LocalDataStore implements DataStore {
 
       this.syncStatus(db, hangout.id);
       await this.writeDb(db);
-      return { ...item, sharer_ids: finalSharers };
+      return { ...item, payers: finalPayers, sharer_ids: finalSharers };
     });
   }
 

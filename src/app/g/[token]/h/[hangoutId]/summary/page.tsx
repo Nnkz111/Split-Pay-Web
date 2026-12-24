@@ -491,9 +491,8 @@ export default function SummaryPage({
               <thead>
                 <tr className="border-b border-[var(--color-border)] text-left text-[11px] font-semibold text-[var(--color-ink-muted)]">
                   <th className="pb-2 pr-2">ຊື່</th>
-                  <th className="pb-2 px-1 text-right">ຈ່າຍໄປ</th>
-                  <th className="pb-2 px-1 text-right">ສ່ວນແບ່ງ</th>
-                  <th className="pb-2 pl-2 text-right">ສ່ວນຕ່າງ</th>
+                  <th className="pb-2 px-1 text-right">ຊຶ້ເຄື່ອງ</th>
+                  <th className="pb-2 pl-2 text-right">ຈຳນວນທີ່ຕ້ອງຈ່າຍ ແລະ ຈຳນວນໄດ້ຮັບເງິນຄືນ</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-[var(--color-border)]/70">
@@ -502,27 +501,62 @@ export default function SummaryPage({
                   const roundedBalance = roundKipToThousand(b.balanceKip);
                   const isPos = roundedBalance > 0;
                   const isNeg = roundedBalance < 0;
+                  const paidViaTransfer = b.clearedSentKip > 0;
+                  const receivedViaTransfer = b.clearedReceivedKip > 0;
+                  const hasTransfer = paidViaTransfer || receivedViaTransfer;
+
+                  const statusLabel = isNeg
+                    ? "ຕ້ອງຈ່າຍ"
+                    : isPos
+                      ? "ໄດ້ຮັບຄືນ"
+                      : paidViaTransfer
+                        ? "ຈ່າຍຄົບແລ້ວ"
+                        : receivedViaTransfer
+                          ? "ຮັບຄົບແລ້ວ"
+                          : "ບໍ່ຕ້ອງຈ່າຍ";
+                  const statusClass = isNeg
+                    ? "bg-[var(--color-negative-soft)] text-[var(--color-negative)]"
+                    : isPos || hasTransfer
+                      ? "bg-[var(--color-positive-soft)] text-[var(--color-positive)]"
+                      : "bg-[var(--color-surface-muted)] text-[var(--color-ink-muted)]";
+
                   return (
                     <tr key={b.memberId}>
-                      <td className="py-2.5 pr-2 font-semibold text-[var(--color-ink)]">
-                        {name}
+                      <td className="py-2.5 pr-2">
+                        <div className="font-semibold text-[var(--color-ink)]">
+                          {name}
+                        </div>
+                        <span
+                          className={`mt-1 inline-flex items-center gap-0.5 rounded-full px-2 py-0.5 text-[10px] font-semibold ${statusClass}`}
+                        >
+                          {!isNeg && <Check className="h-2.5 w-2.5" />}
+                          <span>{statusLabel}</span>
+                        </span>
                       </td>
                       <td className="tabular-nums py-2.5 px-1 text-right text-xs text-[var(--color-ink-muted)]">
                         {formatKip(b.paidKip)}
                       </td>
-                      <td className="tabular-nums py-2.5 px-1 text-right text-xs text-[var(--color-ink-muted)]">
-                        {formatKip(b.shareKip)}
-                      </td>
-                      <td
-                        className={`tabular-nums py-2.5 pl-2 text-right font-bold ${
-                          isPos
-                            ? "text-[var(--color-positive)]"
-                            : isNeg
-                              ? "text-[var(--color-negative)]"
-                              : "text-[var(--color-ink-muted)]"
-                        }`}
-                      >
-                        {formatKip(b.balanceKip, true)}
+                      <td className="tabular-nums py-2.5 pl-2 text-right">
+                        <div
+                          className={`font-bold ${
+                            isPos
+                              ? "text-[var(--color-positive)]"
+                              : isNeg
+                                ? "text-[var(--color-negative)]"
+                                : "text-[var(--color-ink-muted)]"
+                          }`}
+                        >
+                          {isNeg
+                            ? formatKip(Math.abs(b.balanceKip))
+                            : isPos
+                              ? formatKip(b.balanceKip, true)
+                              : "0 ₭"}
+                        </div>
+                        {isPos && (
+                          <div className="text-[10px] font-medium text-[var(--color-ink-muted)]">
+                            ບໍ່ຕ້ອງຈ່າຍ
+                          </div>
+                        )}
                       </td>
                     </tr>
                   );
